@@ -1,5 +1,16 @@
 # my-web-app
 
+## To-do list
+
+Run `supabase/migrations/20261202030000_todo_tasks.sql` in the Supabase SQL
+editor, followed by `supabase/migrations/20261202032500_todo_task_notes.sql`,
+before using the To-do page. Each signed-in user has an ongoing list
+that does not reset daily. Add and edit tasks with optional notes, set their status,
+and sort by added date, title, notes, complexity, priority, or status in either direction.
+Complexity and priority are optional values from 1 to 5; unspecified values
+are shown as TBD and sorted last. Move or select a slider to set a value; use
+its Clear button to return to TBD.
+
 ## Chrome extension data
 
 The Extension Data page lets signed-in users view, edit, and delete their existing

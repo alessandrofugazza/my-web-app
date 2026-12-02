@@ -14,6 +14,7 @@ import Books from './pages/Books'
 import Warehouse from './pages/Warehouse'
 import SmokingRecovery from './pages/SmokingRecovery'
 import ExtensionData from './pages/ExtensionData'
+import TodoList from './pages/TodoList'
 
 function App() {
   return (
@@ -76,6 +77,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <ExtensionData />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/todo"
+              element={
+                <ProtectedRoute>
+                  <TodoList />
                 </ProtectedRoute>
               }
             />
