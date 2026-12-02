@@ -4,12 +4,17 @@
 
 Run `supabase/migrations/20261202030000_todo_tasks.sql` in the Supabase SQL
 editor, followed by `supabase/migrations/20261202032500_todo_task_notes.sql`,
-and then `supabase/migrations/20261202051000_daily_todo_tasks.sql`,
+`supabase/migrations/20261202051000_daily_todo_tasks.sql`, and
+`supabase/migrations/20261202060000_todo_subtasks.sql`,
 before using the To-do page. Each signed-in user has separate ongoing and daily
 lists. The daily list never resets automatically: its Reset completed tasks button
 returns completed daily tasks to To do, leaving in-progress tasks and all task
 details unchanged. The ongoing list is unaffected. Add and edit tasks with optional notes, set their status,
 and sort by added date, title, notes, complexity, priority, or status in either direction.
+Tasks can have subtasks, which can be added, edited, checked, and deleted.
+A task can be marked Done only when all its subtasks are done. Adding or
+unchecking an unfinished subtask reopens a completed parent. Daily reset leaves
+subtask completion unchanged.
 Check In progress or Done to set the status; uncheck it to return to To do.
 Newly completed tasks briefly fade before moving to Done; failed saves leave them in place.
 Done tasks appear in a separate section. The remaining-task summary counts

@@ -15,6 +15,8 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { sortTasks } from './todoSort'
 import { getTodoStats } from './todoStats'
+import TodoSubtasks from './TodoSubtasks'
+import type { TodoSubtask } from './TodoSubtasks'
 import type { SortDirection, TodoSortField, TodoTask } from './todoSort'
 
 const fields = [
@@ -46,6 +48,25 @@ async function fetchTasks(userId: string, listType: TodoListType) {
     }
     tasks.push(...data)
     if (tasks.length >= count) return { tasks, error: null }
+  }
+}
+
+async function fetchSubtasks(userId: string, listType: TodoListType) {
+  const subtasks: TodoSubtask[] = []
+  while (true) {
+    const { data, error, count } = await supabase
+      .from('todo_subtasks')
+      .select('id, task_id, title, is_done, created_at, todo_tasks!inner(list_type)', { count: 'exact' })
+      .eq('user_id', userId)
+      .eq('todo_tasks.list_type', listType)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(subtasks.length, subtasks.length + 999)
+    if (error || count === null || (data.length === 0 && subtasks.length < count)) {
+      return { subtasks: null, error: error?.message ?? 'Could not retrieve all subtasks.' }
+    }
+    subtasks.push(...data)
+    if (subtasks.length >= count) return { subtasks, error: null }
   }
 }
 
@@ -92,6 +113,8 @@ function RatingSlider({ id, label, value, onChange }: {
 
 function TodoListForUser({ userId, listType }: { userId: string; listType: TodoListType }) {
   const [tasks, setTasks] = useState<TodoTask[]>([])
+  const [subtasks, setSubtasks] = useState<TodoSubtask[]>([])
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -114,13 +137,14 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   useEffect(() => {
     let active = true
     async function loadTasks() {
-      const result = await fetchTasks(userId, listType)
+      const [result, subtaskResult] = await Promise.all([fetchTasks(userId, listType), fetchSubtasks(userId, listType)])
       if (!active) return
-      if (result.tasks === null) {
+      if (result.tasks === null || subtaskResult.subtasks === null) {
         setLoadFailed(true)
-        setError(`Failed to load tasks: ${result.error}`)
+        setError(`Failed to load tasks or subtasks: ${result.error ?? subtaskResult.error}`)
       } else {
         setTasks(result.tasks)
+        setSubtasks(subtaskResult.subtasks)
       }
       setLoading(false)
     }
@@ -183,6 +207,81 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     return true
   }
 
+  async function refreshParent(taskId: string) {
+    const { data, error: refreshError } = await supabase.from('todo_tasks').select(columns)
+      .eq('id', taskId).eq('user_id', userId).eq('list_type', listType).single()
+    if (refreshError) {
+      setLoadFailed(true)
+      setError(`Subtask saved, but its parent could not be refreshed: ${refreshError.message}. Reload the page.`)
+    } else {
+      setTasks((current) => current.map((task) => task.id === taskId ? data : task))
+    }
+  }
+
+  async function addSubtask(taskId: string, subtaskTitle: string) {
+    const trimmed = subtaskTitle.trim()
+    if (!trimmed) {
+      setError('Enter a subtask name.')
+      return false
+    }
+    setSaving(true)
+    setError(null)
+    setSuccess(null)
+    const { data, error: saveError } = await supabase.from('todo_subtasks')
+      .insert({ task_id: taskId, user_id: userId, title: trimmed })
+      .select('id, task_id, title, is_done, created_at').single()
+    if (saveError) {
+      setError(`Failed to add subtask: ${saveError.message}`)
+      setSaving(false)
+      return false
+    }
+    setSubtasks((current) => [...current, data])
+    await refreshParent(taskId)
+    setSaving(false)
+    return true
+  }
+
+  async function updateSubtask(taskId: string, subtaskId: string, changes: Partial<Pick<TodoSubtask, 'title' | 'is_done'>>) {
+    if (changes.title !== undefined) {
+      changes = { ...changes, title: changes.title.trim() }
+      if (!changes.title) {
+        setError('Enter a subtask name.')
+        return false
+      }
+    }
+    setSaving(true)
+    setError(null)
+    setSuccess(null)
+    const { data, error: saveError } = await supabase.from('todo_subtasks')
+      .update(changes).eq('id', subtaskId).eq('task_id', taskId).eq('user_id', userId)
+      .select('id, task_id, title, is_done, created_at').single()
+    if (saveError) {
+      setError(`Failed to update subtask: ${saveError.message}`)
+      setSaving(false)
+      return false
+    }
+    setSubtasks((current) => current.map((subtask) => subtask.id === subtaskId ? data : subtask))
+    if (changes.is_done === false) await refreshParent(taskId)
+    setSaving(false)
+    return true
+  }
+
+  async function deleteSubtask(taskId: string, subtaskId: string) {
+    setSaving(true)
+    setError(null)
+    setSuccess(null)
+    const { error: deleteError } = await supabase.from('todo_subtasks').delete()
+      .eq('id', subtaskId).eq('task_id', taskId).eq('user_id', userId).select('id').single()
+    if (deleteError) {
+      setError(`Failed to delete subtask: ${deleteError.message}`)
+      setSaving(false)
+      return false
+    }
+    setSubtasks((current) => current.filter((subtask) => subtask.id !== subtaskId))
+    setSaving(false)
+    return true
+  }
+
   function startEditing(task: TodoTask) {
     setEditing(task)
     setEditTitle(task.title)
@@ -225,12 +324,13 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
 
     setConfirmReset(false)
     setLoading(true)
-    const result = await fetchTasks(userId, listType)
-    if (result.tasks === null) {
+    const [result, subtaskResult] = await Promise.all([fetchTasks(userId, listType), fetchSubtasks(userId, listType)])
+    if (result.tasks === null || subtaskResult.subtasks === null) {
       setLoadFailed(true)
-      setError(`Daily tasks were reset, but could not be reloaded: ${result.error}`)
+      setError(`Daily tasks were reset, but tasks or subtasks could not be reloaded: ${result.error ?? subtaskResult.error}`)
     } else {
       setTasks(result.tasks)
+      setSubtasks(subtaskResult.subtasks)
       setSuccess(count === null ? 'Daily tasks reset.' : `Reset ${count} completed daily task${count === 1 ? '' : 's'}.`)
     }
     setLoading(false)
@@ -241,12 +341,21 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const sortedTasks = sortTasks(tasks, sortField, direction)
   const remainingTasks = sortedTasks.filter((task) => task.status !== 'done')
   const completedTasks = sortedTasks.filter((task) => task.status === 'done')
+  const subtasksByTask = new Map<string, TodoSubtask[]>()
+  for (const subtask of subtasks) {
+    const group = subtasksByTask.get(subtask.task_id) ?? []
+    group.push(subtask)
+    subtasksByTask.set(subtask.task_id, group)
+  }
 
   function renderTasks(sectionTasks: TodoTask[], emptyMessage: string) {
     if (sectionTasks.length === 0) return <p className="text-secondary mb-0">{emptyMessage}</p>
     return (
       <ListGroup>
-        {sectionTasks.map((task) => (
+        {sectionTasks.map((task) => {
+          const taskSubtasks = subtasksByTask.get(task.id) ?? []
+          const unfinished = taskSubtasks.filter((subtask) => !subtask.is_done).length
+          return (
           <ListGroup.Item key={task.id} className={pendingDoneId === task.id ? 'todo-completing' : undefined}>
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div className="text-break">
@@ -270,14 +379,40 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
                   label="Done"
                   aria-label={`Done: ${task.title}`}
                   checked={task.status === 'done' || pendingDoneId === task.id}
-                  disabled={saving}
+                  disabled={saving || (task.status !== 'done' && unfinished > 0)}
                   onChange={(event) => void updateTask(task.id, { status: event.target.checked ? 'done' : 'todo' })}
                 />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline-secondary"
+                  aria-expanded={expandedTaskId === task.id}
+                  aria-controls={`subtasks-${task.id}`}
+                  onClick={() => setExpandedTaskId(expandedTaskId === task.id ? null : task.id)}
+                >
+                  Subtasks ({taskSubtasks.length - unfinished}/{taskSubtasks.length})
+                </Button>
                 <Button variant="outline-primary" disabled={saving} onClick={() => startEditing(task)}>Edit</Button>
               </div>
             </div>
+            {unfinished > 0 && <div className="text-secondary small mt-2">Complete all subtasks before marking this task done.</div>}
+            <div id={`subtasks-${task.id}`} hidden={expandedTaskId !== task.id}>
+              {expandedTaskId === task.id && (
+                <TodoSubtasks
+                  taskTitle={task.title}
+                  subtasks={taskSubtasks}
+                  saving={saving}
+                  error={error}
+                  clearError={() => setError(null)}
+                  addSubtask={(subtaskTitle) => addSubtask(task.id, subtaskTitle)}
+                  updateSubtask={(id, changes) => updateSubtask(task.id, id, changes)}
+                  deleteSubtask={(id) => deleteSubtask(task.id, id)}
+                />
+              )}
+            </div>
           </ListGroup.Item>
-        ))}
+          )
+        })}
       </ListGroup>
     )
   }
@@ -367,7 +502,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
           {loading ? (
             <Spinner animation="border" role="status"><span className="visually-hidden">Loading tasks...</span></Spinner>
           ) : loadFailed ? (
-            <p className="text-secondary mb-0">Tasks could not be loaded. Reload the page to try again.</p>
+            <p className="text-secondary mb-0">Tasks or subtasks could not be loaded. Reload the page to try again.</p>
           ) : (
             <>
               <section aria-labelledby={`${listType}-remaining-tasks-heading`}>
@@ -386,7 +521,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       <Modal show={confirmReset} onHide={() => { if (!saving) { setConfirmReset(false); setError(null) } }} centered>
         <Modal.Header closeButton={!saving}><Modal.Title>Reset completed daily tasks?</Modal.Title></Modal.Header>
         <Modal.Body>
-          Completed daily tasks will return to To do. In-progress tasks and task details will stay unchanged.
+          Completed daily tasks will return to To do. In-progress tasks, subtask completion, and task details will stay unchanged.
           {error && <Alert variant="danger" className="mt-3 mb-0">{error}</Alert>}
         </Modal.Body>
         <Modal.Footer>
