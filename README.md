@@ -4,9 +4,15 @@
 
 Run `supabase/migrations/20261202030000_todo_tasks.sql` in the Supabase SQL
 editor, followed by `supabase/migrations/20261202032500_todo_task_notes.sql`,
-before using the To-do page. Each signed-in user has an ongoing list
-that does not reset daily. Add and edit tasks with optional notes, set their status,
+and then `supabase/migrations/20261202051000_daily_todo_tasks.sql`,
+before using the To-do page. Each signed-in user has separate ongoing and daily
+lists. The daily list never resets automatically: its Reset completed tasks button
+returns completed daily tasks to To do, leaving in-progress tasks and all task
+details unchanged. The ongoing list is unaffected. Add and edit tasks with optional notes, set their status,
 and sort by added date, title, notes, complexity, priority, or status in either direction.
+Check In progress or Done to set the status; uncheck it to return to To do.
+Done tasks appear in a separate section. The remaining-task summary counts
+both To do and In progress tasks by status, priority, and complexity, including TBD.
 Complexity and priority are optional values from 1 to 5; unspecified values
 are shown as TBD and sorted last. Move or select a slider to set a value; use
 its Clear button to return to TBD.
