@@ -27,6 +27,7 @@ const fields = [
 ] satisfies { value: TodoSortField; label: string }[]
 
 const columns = 'id, title, notes, complexity, priority, status, created_at'
+const completionDelayMs = 1200
 type TodoListType = 'regular' | 'daily'
 
 async function fetchTasks(userId: string, listType: TodoListType) {
@@ -94,6 +95,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [pendingDoneId, setPendingDoneId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -156,17 +158,27 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   }
 
   async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'complexity' | 'priority' | 'status'>>) {
+    const completing = changes.status === 'done'
+    let completionTimer: ReturnType<typeof setTimeout> | undefined
+    const completionDelay = completing
+      ? new Promise<void>((resolve) => { completionTimer = setTimeout(resolve, completionDelayMs) })
+      : null
+    if (completing) setPendingDoneId(taskId)
     setSaving(true)
     setError(null)
     setSuccess(null)
     const { data, error: saveError } = await supabase.from('todo_tasks')
       .update(changes).eq('id', taskId).eq('user_id', userId).eq('list_type', listType).select(columns).single()
     if (saveError) {
+      clearTimeout(completionTimer)
+      if (completing) setPendingDoneId(null)
       setError(`Failed to update task: ${saveError.message}`)
       setSaving(false)
       return false
     }
+    if (completionDelay) await completionDelay
     setTasks((current) => current.map((task) => task.id === taskId ? data : task))
+    if (completing) setPendingDoneId(null)
     setSaving(false)
     return true
   }
@@ -235,7 +247,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     return (
       <ListGroup>
         {sectionTasks.map((task) => (
-          <ListGroup.Item key={task.id}>
+          <ListGroup.Item key={task.id} className={pendingDoneId === task.id ? 'todo-completing' : undefined}>
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div className="text-break">
                 <strong>{task.title}</strong>
@@ -249,7 +261,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
                   id={`todo-in-progress-${task.id}`}
                   label="In progress"
                   aria-label={`In progress: ${task.title}`}
-                  checked={task.status === 'in_progress'}
+                  checked={task.status === 'in_progress' && pendingDoneId !== task.id}
                   disabled={saving}
                   onChange={(event) => void updateTask(task.id, { status: event.target.checked ? 'in_progress' : 'todo' })}
                 />
@@ -257,7 +269,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
                   id={`todo-done-${task.id}`}
                   label="Done"
                   aria-label={`Done: ${task.title}`}
-                  checked={task.status === 'done'}
+                  checked={task.status === 'done' || pendingDoneId === task.id}
                   disabled={saving}
                   onChange={(event) => void updateTask(task.id, { status: event.target.checked ? 'done' : 'todo' })}
                 />

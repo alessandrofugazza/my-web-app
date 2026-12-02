@@ -11,6 +11,7 @@ returns completed daily tasks to To do, leaving in-progress tasks and all task
 details unchanged. The ongoing list is unaffected. Add and edit tasks with optional notes, set their status,
 and sort by added date, title, notes, complexity, priority, or status in either direction.
 Check In progress or Done to set the status; uncheck it to return to To do.
+Newly completed tasks briefly fade before moving to Done; failed saves leave them in place.
 Done tasks appear in a separate section. The remaining-task summary counts
 both To do and In progress tasks by status, priority, and complexity, including TBD.
 Complexity and priority are optional values from 1 to 5; unspecified values
