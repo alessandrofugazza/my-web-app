@@ -13,6 +13,8 @@ import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
+import { filterTasksByRatings, isTodoRatingFilter } from './todoFilter'
+import type { TodoRatingFilter } from './todoFilter'
 import { sortTasks } from './todoSort'
 import { getTodoStats } from './todoStats'
 import TodoSubtasks from './TodoSubtasks'
@@ -134,6 +136,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [editPriority, setEditPriority] = useState('')
   const [sortField, setSortField] = useState<TodoSortField>('created_at')
   const [direction, setDirection] = useState<SortDirection>('asc')
+  const [priorityFilter, setPriorityFilter] = useState<TodoRatingFilter>('all')
+  const [complexityFilter, setComplexityFilter] = useState<TodoRatingFilter>('all')
 
   useEffect(() => {
     let active = true
@@ -365,7 +369,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   }
 
   const stats = getTodoStats(tasks)
-  const sortedTasks = sortTasks(tasks, sortField, direction)
+  const sortedTasks = filterTasksByRatings(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter)
   const remainingTasks = sortedTasks.filter((task) => task.status !== 'done')
   const completedTasks = sortedTasks.filter((task) => task.status === 'done')
   const subtasksByTask = new Map<string, TodoSubtask[]>()
@@ -516,7 +520,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
         <Card.Header><h2 className="h5 mb-0">Tasks</h2></Card.Header>
         <Card.Body>
           <Row className="g-3 mb-3">
-            <Col sm={6} md={4}>
+            <Col sm={6} md={3}>
               <Form.Group controlId={`${listType}-todo-sort`}>
                 <Form.Label>Sort by</Form.Label>
                 <Form.Select value={sortField} onChange={(event) => {
@@ -527,12 +531,36 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
                 </Form.Select>
               </Form.Group>
             </Col>
-            <Col sm={6} md={4}>
+            <Col sm={6} md={3}>
               <Form.Group controlId={`${listType}-todo-direction`}>
                 <Form.Label>Order</Form.Label>
                 <Form.Select value={direction} onChange={(event) => setDirection(event.target.value === 'desc' ? 'desc' : 'asc')}>
                   <option value="asc">{sortField === 'created_at' ? 'Oldest first' : 'Ascending'}</option>
                   <option value="desc">{sortField === 'created_at' ? 'Newest first' : 'Descending'}</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+            <Col sm={6} md={3}>
+              <Form.Group controlId={`${listType}-todo-priority-filter`}>
+                <Form.Label>Priority</Form.Label>
+                <Form.Select value={priorityFilter} onChange={(event) => {
+                  if (isTodoRatingFilter(event.target.value)) setPriorityFilter(event.target.value)
+                }}>
+                  <option value="all">Any priority</option>
+                  {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating}</option>)}
+                  <option value="tbd">TBD</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+            <Col sm={6} md={3}>
+              <Form.Group controlId={`${listType}-todo-complexity-filter`}>
+                <Form.Label>Complexity</Form.Label>
+                <Form.Select value={complexityFilter} onChange={(event) => {
+                  if (isTodoRatingFilter(event.target.value)) setComplexityFilter(event.target.value)
+                }}>
+                  <option value="all">Any complexity</option>
+                  {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating}</option>)}
+                  <option value="tbd">TBD</option>
                 </Form.Select>
               </Form.Group>
             </Col>
@@ -544,11 +572,11 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
           ) : (
             <>
               <section aria-labelledby={`${listType}-remaining-tasks-heading`}>
-                <h3 id={`${listType}-remaining-tasks-heading`} className="h5">To do and in progress ({stats.remaining})</h3>
+                <h3 id={`${listType}-remaining-tasks-heading`} className="h5">To do and in progress ({remainingTasks.length})</h3>
                 {renderTasks(remainingTasks, 'No remaining tasks.')}
               </section>
               <section aria-labelledby={`${listType}-completed-tasks-heading`} className="mt-4">
-                <h3 id={`${listType}-completed-tasks-heading`} className="h5">Done ({stats.done})</h3>
+                <h3 id={`${listType}-completed-tasks-heading`} className="h5">Done ({completedTasks.length})</h3>
                 {renderTasks(completedTasks, 'No completed tasks.')}
               </section>
             </>
