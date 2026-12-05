@@ -21,7 +21,7 @@ interface Entry {
 
 const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: string }[] = [
   { id: 'learn', label: 'Learn', placeholder: 'Add something to learn' },
-  { id: 'sources', label: 'Future sources of learning', placeholder: 'Add a source, link, or description' },
+  { id: 'sources', label: 'Resources', placeholder: 'Add a resource, link, or description' },
 ]
 
 const emptyDrafts: Record<Section, string> = { buffer: '', learn: '', sources: '' }

@@ -212,7 +212,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                                 <Form.Select value={destination.section} disabled={saving}
                                   onChange={(event) => setDestinations((current) => ({ ...current, [note.id]: { ...destination, section: event.target.value } }))}>
                                   <option value="learn">Learn</option>
-                                  <option value="sources">Future sources</option>
+                                  <option value="sources">Resources</option>
                                   <option value="notepad">General notepad</option>
                                 </Form.Select>
                               </Form.Group>

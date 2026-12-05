@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseWindowsTopics } from './windowsTopicSnapshot.ts'
 
-test('combines snapshots by stable id and orders by priority', () => {
+test('combines snapshots by stable id and orders alphabetically regardless of priority', () => {
   const topics = parseWindowsTopics({
     topics: { oldId: { notes: 'Existing notes' }, other: { incomplete: true } },
     details: { oldId: { name: 'Renamed', priority: 2 }, missingSnapshot: { name: 'First', priority: 1 } },
     app_state: { buttons: { oldId: { lastDone: 'today' }, activityOnly: { lastDone: null } } },
   })
-  assert.deepEqual(topics.map((topic) => topic.id), ['missingSnapshot', 'oldId', 'activityOnly', 'other'])
-  assert.equal(topics[1].name, 'Renamed')
-  assert.equal(topics[1].snapshot.notes, 'Existing notes')
-  assert.equal(topics[1].activity.lastDone, 'today')
-  assert.equal(topics[2].name, 'activityOnly')
-  assert.equal(topics[3].name, 'other')
+  assert.deepEqual(topics.map((topic) => topic.id), ['activityOnly', 'missingSnapshot', 'other', 'oldId'])
+  assert.equal(topics[3].name, 'Renamed')
+  assert.equal(topics[3].snapshot.notes, 'Existing notes')
+  assert.equal(topics[3].activity.lastDone, 'today')
+  assert.equal(topics[0].name, 'activityOnly')
+  assert.equal(topics[2].name, 'other')
 })
 
 test('handles absent snapshots and reports malformed snapshots', () => {

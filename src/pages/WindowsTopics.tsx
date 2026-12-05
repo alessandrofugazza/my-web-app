@@ -25,7 +25,7 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
     <Card className="shadow-sm border-secondary mb-3">
       <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
       <Card.Body>
-        <p className="mb-2">Priority: {topic.priority ?? 'Not available'} · Topic ID: {topic.id}</p>
+        <p className="mb-2">Topic ID: {topic.id}</p>
         {typeof topic.snapshot?.incomplete === 'boolean' && (
           <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
         )}
@@ -53,7 +53,7 @@ async function loadWebsiteTopics(userId: string) {
   const topics: WebsiteTopic[] = []
   while (true) {
     const { data, error, count } = await supabase.from('website_note_topics')
-      .select('id, name, priority', { count: 'exact' }).eq('user_id', userId)
+      .select('id, name', { count: 'exact' }).eq('user_id', userId)
       .order('created_at', { ascending: true }).order('id', { ascending: true })
       .range(topics.length, topics.length + 999).overrideTypes<WebsiteTopic[], { merge: false }>()
     if (error || count === null || (data.length === 0 && topics.length < count)) {
@@ -74,7 +74,6 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
   const [topicName, setTopicName] = useState('')
-  const [topicPriority, setTopicPriority] = useState('')
   const [topicSaving, setTopicSaving] = useState(false)
   const [topicSaveError, setTopicSaveError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -125,7 +124,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !topicName && !topicPriority) return
+    if (!dirty && !bufferDirty && !topicName) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -147,20 +146,19 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, topicName, topicPriority])
+  }, [dirty, bufferDirty, topicName])
 
   async function addWebsiteTopic(event: FormEvent) {
     event.preventDefault()
     const name = topicName.trim()
-    const priority = topicPriority ? Number(topicPriority) : null
-    if (!name || name.length > 200 || (priority !== null && (!Number.isInteger(priority) || priority < 1 || priority > 99))) {
-      setTopicSaveError('Enter a topic name and, optionally, a priority from 1 to 99.')
+    if (!name || name.length > 200) {
+      setTopicSaveError('Enter a topic name of up to 200 characters.')
       return
     }
     setTopicSaving(true)
     setTopicSaveError(null)
     const { data, error: saveError } = await supabase.from('website_note_topics')
-      .insert({ user_id: userId, name, priority }).select('id, name, priority')
+      .insert({ user_id: userId, name }).select('id, name')
       .single().overrideTypes<WebsiteTopic, { merge: false }>()
     if (saveError) setTopicSaveError(`Could not add topic: ${saveError.message}`)
     else {
@@ -170,13 +168,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           [...topics.filter((item) => item.source === 'website').map((item) => item.topic), data],
         ))
         setTopicName('')
-        setTopicPriority('')
         notifySuccess('Website topic added.')
       } catch (combineError) {
         setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
         setTopics([])
         setTopicName('')
-        setTopicPriority('')
       }
     }
     setTopicSaving(false)
@@ -237,11 +233,6 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     <Form.Control value={topicName} maxLength={200} disabled={topicSaving || !!websiteError}
                       onChange={(event) => setTopicName(event.target.value)} required />
                   </Form.Group>
-                  <Form.Group controlId="website-topic-priority" className="mb-2">
-                    <Form.Label>Priority (optional, 1–99)</Form.Label>
-                    <Form.Control type="number" min={1} max={99} step={1} value={topicPriority}
-                      disabled={topicSaving || !!websiteError} onChange={(event) => setTopicPriority(event.target.value)} />
-                  </Form.Group>
                   {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
                   <Button type="submit" disabled={topicSaving || !!websiteError}>Add topic</Button>
                 </Form>
@@ -262,7 +253,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                         onClick={() => {
                           if (topic.id !== selectedId && canDiscard()) { setDirty(false); setSelectedId(topic.id) }
                         }}>
-                        {topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'} · Priority {topic.priority ?? 'TBD'}</span>
+                        {topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span>
                       </ListGroup.Item>
                     ))}
                   </ListGroup>
@@ -276,7 +267,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic} /> : (
                   <Card className="shadow-sm border-secondary mb-3">
                     <Card.Header><h2 className="h5 mb-0">{selectedTopic.topic.name}</h2></Card.Header>
-                    <Card.Body>Website topic · Priority: {selectedTopic.topic.priority ?? 'Not set'}</Card.Body>
+                    <Card.Body>Website topic</Card.Body>
                   </Card>
                 )}
                 <fieldset disabled={bufferBusy}>

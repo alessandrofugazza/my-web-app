@@ -3,7 +3,6 @@ export type JsonObject = Record<string, unknown>
 export interface WindowsTopic {
   id: string
   name: string
-  priority: number | null
   details: JsonObject | null
   snapshot: JsonObject | null
   activity: unknown
@@ -34,11 +33,9 @@ export function parseWindowsTopics(value: unknown): WindowsTopic[] {
     return {
       id,
       name: typeof detail?.name === 'string' && detail.name.trim() ? detail.name : id,
-      priority: typeof detail?.priority === 'number' ? detail.priority : null,
       details: detail ?? null,
       snapshot: snapshot ?? null,
       activity: buttons[id] ?? null,
     }
-  }).sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity)
-    || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  }).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id))
 }

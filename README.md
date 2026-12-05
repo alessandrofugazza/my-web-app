@@ -6,18 +6,19 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205150000_note_keeping_buffer.sql` and
 `supabase/migrations/20261205160000_website_note_topics.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
-they have an optional priority and the same workspace as Windows topics, but
+they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
 and sync the Windows app first. Windows Topics displays the cloud snapshot,
 including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
+Topics are listed alphabetically, regardless of Windows app priority.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each
-note to its Learn section, future learning sources, or general notepad. Existing
+note to its Learn section, Resources, or general notepad. Existing
 topic buffer notes retain their original topic as a suggested destination.
-Move Learn or source entries back to the shared buffer. Notepad changes require saving. Workspaces
+Move Learn or Resources entries back to the shared buffer. Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
 including after a rename. Removing a Windows topic does not delete its website
 workspace; restoring the same ID makes it available again. Website workspaces
