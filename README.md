@@ -9,7 +9,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205180000_note_topic_classification.sql` and
 `supabase/migrations/20261205190000_create_classified_website_topic.sql` and
 `supabase/migrations/20261205200000_topic_relevance_and_hold.sql` and
-`supabase/migrations/20261205210000_create_topic_with_status.sql` once in
+`supabase/migrations/20261205210000_create_topic_with_status.sql` and
+`supabase/migrations/20261205220000_rename_website_note_topics.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -17,6 +18,8 @@ and sync the Windows app first. Windows Topics displays the cloud snapshot,
 including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
+Website topic names can be edited on the page. Rename Windows topics in the
+Windows app and sync to update them here.
 Topics are listed alphabetically, regardless of Windows app priority.
 Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or

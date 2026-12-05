@@ -17,7 +17,7 @@ import TopicClassification from './TopicClassification'
 import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import TopicStatusFields from './TopicStatusFields'
-import { combineNoteTopics } from './noteTopics'
+import { combineNoteTopics, renameWebsiteTopic } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
 import { matchesTopicFilters } from './classificationData'
 import type { TopicListClassification } from './classificationData'
@@ -33,6 +33,7 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
       <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
       <Card.Body>
         <p className="mb-2">Topic ID: {topic.id}</p>
+        <p className="text-secondary">Windows topic names cannot be edited on this site. Rename them in the Windows app and sync.</p>
         {typeof topic.snapshot?.incomplete === 'boolean' && (
           <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
         )}
@@ -51,6 +52,75 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
             {JSON.stringify({ details: topic.details ? otherDetails : null, snapshot: topic.snapshot, activity: topic.activity }, null, 2)}
           </pre>
         </details>
+      </Card.Body>
+    </Card>
+  )
+}
+
+function WebsiteTopicDetails({ topic, userId, disabled, onDirtyChange, onBusyChange, onRenamed }: {
+  topic: WebsiteTopic
+  userId: string
+  disabled: boolean
+  onDirtyChange: (dirty: boolean) => void
+  onBusyChange: (busy: boolean) => void
+  onRenamed: (topic: WebsiteTopic) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(topic.name)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const dirty = editing && name !== topic.name
+  useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed || trimmed.length > 200) {
+      setError('Enter a topic name of up to 200 characters.')
+      return
+    }
+    if (trimmed === topic.name) {
+      setName(topic.name)
+      setEditing(false)
+      setError(null)
+      return
+    }
+    setSaving(true)
+    setError(null)
+    const { data, error: saveError } = await supabase.from('website_note_topics')
+      .update({ name: trimmed }).eq('id', topic.id).eq('user_id', userId).eq('name', topic.name)
+      .select('id, name').maybeSingle().overrideTypes<WebsiteTopic | null, { merge: false }>()
+    if (saveError) setError(`Could not rename topic: ${saveError.message}`)
+    else if (!data) setError('This topic changed or was removed elsewhere. Refresh topics before trying again.')
+    else {
+      onRenamed(data)
+      setName(data.name)
+      setEditing(false)
+    }
+    setSaving(false)
+  }
+
+  return (
+    <Card className="shadow-sm border-secondary mb-3">
+      <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
+      <Card.Body>
+        <p>Website topic</p>
+        {error && <Alert variant="danger">{error}</Alert>}
+        {editing ? (
+          <Form onSubmit={(event) => void save(event)}>
+            <Form.Group controlId="edit-website-topic-name">
+              <Form.Label>Topic name</Form.Label>
+              <Form.Control value={name} maxLength={200} disabled={disabled || saving}
+                onChange={(event) => setName(event.target.value)} />
+            </Form.Group>
+            <div className="d-flex gap-2 mt-2">
+              <Button type="submit" size="sm" disabled={disabled || saving}>Save name</Button>
+              <Button type="button" size="sm" variant="outline-secondary" disabled={disabled || saving}
+                onClick={() => { setName(topic.name); setEditing(false); setError(null) }}>Cancel</Button>
+            </div>
+          </Form>
+        ) : <Button size="sm" variant="outline-primary" disabled={disabled} onClick={() => setEditing(true)}>Edit name</Button>}
       </Card.Body>
     </Card>
   )
@@ -131,10 +201,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [dirty, setDirty] = useState(false)
   const [bufferDirty, setBufferDirty] = useState(false)
   const [classificationDirty, setClassificationDirty] = useState(false)
+  const [nameDirty, setNameDirty] = useState(false)
   const [labelsDirty, setLabelsDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [bufferBusy, setBufferBusy] = useState(false)
   const [classificationBusy, setClassificationBusy] = useState(false)
+  const [nameBusy, setNameBusy] = useState(false)
   const [bufferRevision, setBufferRevision] = useState(0)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
@@ -147,6 +219,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const updateClassification = useCallback((topicId: string, classification: TopicListClassification) => {
     setClassifications((current) => current && new Map(current).set(topicId, classification))
   }, [])
+  const onTopicRenamed = useCallback((updated: WebsiteTopic) => {
+    setTopics((current) => renameWebsiteTopic(current, updated))
+    notifySuccess('Topic name updated.')
+  }, [notifySuccess])
 
   useEffect(() => {
     let active = true
@@ -186,7 +262,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !classificationDirty && !labelsDirty && !topicName
+    if (!dirty && !bufferDirty && !classificationDirty && !nameDirty && !labelsDirty && !topicName
       && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft
       && newTopicRelevance === null && !newTopicOnHold && !newTopicHoldComment) return
     function warn(event: BeforeUnloadEvent) {
@@ -210,12 +286,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
+  }, [dirty, bufferDirty, classificationDirty, nameDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
     newTopicRelevance, newTopicOnHold, newTopicHoldComment])
 
   async function addWebsiteTopic(event: FormEvent) {
     event.preventDefault()
-    if (topicSaving || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating || websiteError) return
+    if (topicSaving || nameBusy || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating || websiteError) return
     const name = topicName.trim()
     if (!name || name.length > 200) {
       setTopicSaveError('Enter a topic name of up to 200 characters.')
@@ -258,7 +334,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }
 
   function canDiscard() {
-    return (!dirty && !classificationDirty) || window.confirm('Discard unsaved topic changes?')
+    return (!dirty && !classificationDirty && !nameDirty) || window.confirm('Discard unsaved topic changes?')
   }
 
   const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
@@ -295,8 +371,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
-        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving || labels.saving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
-          if (canDiscard()) { setDirty(false); setClassificationDirty(false); setRevision((current) => current + 1); refreshBuffer() }
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || nameBusy || topicSaving || labels.saving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
+          if (canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
       <p className="text-secondary">Add website topics or use Windows topics. Windows app data is read-only here; all workspaces are saved separately.</p>
@@ -328,7 +404,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     onRelevanceChange={setNewTopicRelevance} onHoldChange={setNewTopicOnHold} onCommentChange={setNewTopicHoldComment} />
                   {newTopicLabelDraft && <p className="form-text">Add or clear the new label before creating the topic.</p>}
                   {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
-                  <Button type="submit" className="mt-3" disabled={topicSaving || !!websiteError || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating}>Add topic</Button>
+                  <Button type="submit" className="mt-3" disabled={topicSaving || nameBusy || !!websiteError || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating}>Add topic</Button>
                 </Form>
                 {appState !== null && appState !== undefined && (
                   <details className="mb-3">
@@ -369,9 +445,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     {visibleTopics.map(({ topic, source }) => {
                       const classification = classifications?.get(topic.id)
                       return (
-                        <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || classificationBusy || topicSaving}
+                        <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || classificationBusy || nameBusy || topicSaving}
                           onClick={() => {
-                            if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setSelectedId(topic.id) }
+                            if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSelectedId(topic.id) }
                           }}>
                           <div>{topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span></div>
                           {classificationAvailable && classification && (
@@ -401,10 +477,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             {selectedTopic ? (
               <>
                 {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic} /> : (
-                  <Card className="shadow-sm border-secondary mb-3">
-                    <Card.Header><h2 className="h5 mb-0">{selectedTopic.topic.name}</h2></Card.Header>
-                    <Card.Body>Website topic</Card.Body>
-                  </Card>
+                  <WebsiteTopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic} userId={userId} disabled={topicSaving}
+                    onDirtyChange={setNameDirty} onBusyChange={setNameBusy} onRenamed={onTopicRenamed} />
                 )}
                 <fieldset disabled={bufferBusy || busy}>
                   <TopicClassification key={selectedTopic.topic.id} topicId={selectedTopic.topic.id} labels={labels}

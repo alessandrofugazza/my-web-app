@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combineNoteTopics } from './noteTopics.ts'
+import { combineNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
 
 test('combines topics alphabetically regardless of origin, case or priority', () => {
   const windows = [
@@ -18,4 +18,15 @@ test('refuses colliding IDs rather than mixing unrelated workspaces', () => {
     [{ id: 'same', name: 'Windows', details: null, snapshot: null, activity: null }],
     [{ id: 'same', name: 'Website' }],
   ), /conflicts/)
+})
+
+test('renaming a website topic preserves IDs and restores alphabetical order', () => {
+  const windows = [{ id: 'win', name: 'Middle', details: null, snapshot: null, activity: null }]
+  const topics = combineNoteTopics(windows, [{ id: 'web:1', name: 'Alpha' }, { id: 'web:2', name: 'Zebra' }])
+  const renamed = renameWebsiteTopic(topics, { id: 'web:1', name: 'Zulu' })
+  assert.deepEqual(renamed.map(({ topic }) => [topic.id, topic.name]), [
+    ['win', 'Middle'], ['web:2', 'Zebra'], ['web:1', 'Zulu'],
+  ])
+  assert.equal(renamed[0].topic, windows[0])
+  assert.equal(topics[0].topic.name, 'Alpha')
 })
