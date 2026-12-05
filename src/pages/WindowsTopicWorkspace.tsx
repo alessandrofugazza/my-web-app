@@ -46,11 +46,12 @@ async function loadEntries(userId: string, topicId: string) {
   }
 }
 
-export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange }: {
+export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange, onSuccess }: {
   userId: string
   topicId: string
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
+  onSuccess: (message: string) => void
 }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
@@ -110,6 +111,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => [data, ...current])
       setDrafts((current) => ({ ...current, [section]: '' }))
+      onSuccess(`Added to ${sections.find((item) => item.id === section)?.label ?? section}.`)
     }
     setSaving(false)
   }
@@ -126,6 +128,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setEditing(null)
+      onSuccess(changes.section
+        ? `Moved to ${sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
+        : 'Entry saved.')
     }
     setSaving(false)
   }
@@ -143,6 +148,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       setEntries((current) => current.filter((entry) => entry.id !== pendingDelete.id))
       if (editing?.id === pendingDelete.id) setEditing(null)
       setPendingDelete(null)
+      onSuccess('Entry deleted.')
     }
     setSaving(false)
   }
@@ -161,6 +167,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       setEntries((current) => current.filter((item) => item.id !== entry.id))
       setNotepad(data.content)
       setSavedNotepad({ content: data.content, revision: data.revision })
+      onSuccess('Moved to notepad.')
     }
     setSaving(false)
   }
@@ -177,7 +184,10 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
         .select('content, revision').maybeSingle()
     if (result.error) setError(`Could not save notepad: ${result.error.message}`)
     else if (!result.data) setError('The notepad changed elsewhere. Copy your text and reload the page before saving.')
-    else setSavedNotepad(result.data)
+    else {
+      setSavedNotepad(result.data)
+      onSuccess('Notepad saved.')
+    }
     setSaving(false)
   }
 

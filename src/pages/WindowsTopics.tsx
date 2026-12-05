@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
@@ -7,6 +7,8 @@ import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
+import Toast from 'react-bootstrap/Toast'
+import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
@@ -53,6 +55,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
+  const nextNotificationId = useRef(0)
+  const notifySuccess = useCallback((message: string) => {
+    const id = nextNotificationId.current++
+    setNotifications((current) => [...current, { id, message }])
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -66,6 +74,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           setTopics(parseWindowsTopics(data))
           setAppState(isJsonObject(data) ? data.app_state : null)
           setError(null)
+          if (revision > 0) notifySuccess('Windows topics refreshed.')
         } catch (parseError) {
           setError(parseError instanceof Error ? parseError.message : 'Could not read the Windows topics.')
         }
@@ -74,7 +83,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     void load()
     return () => { active = false }
-  }, [revision, userId])
+  }, [revision, userId, notifySuccess])
 
   useEffect(() => {
     if (!dirty) return
@@ -111,6 +120,18 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
 
   return (
     <div className="my-4">
+      <ToastContainer position="bottom-end" className="position-fixed p-3" style={{ zIndex: 1100 }} aria-live="polite">
+        {notifications.map((notification) => (
+          <Toast key={notification.id} bg="success" autohide delay={5000} role="status"
+            onClose={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))}>
+            <Toast.Body className="text-white d-flex justify-content-between align-items-start gap-3">
+              <span>{notification.message}</span>
+              <button type="button" className="btn-close btn-close-white" aria-label="Dismiss notification"
+                onClick={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))} />
+            </Toast.Body>
+          </Toast>
+        ))}
+      </ToastContainer>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 className="mb-0">Windows Topics</h1>
         <Button variant="outline-primary" disabled={loading || busy} onClick={() => {
@@ -160,7 +181,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
               <>
                 <TopicDetails topic={selectedTopic} />
                 <WindowsTopicWorkspace key={selectedTopic.id} userId={userId} topicId={selectedTopic.id}
-                  onDirtyChange={setDirty} onBusyChange={setBusy} />
+                  onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} />
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}
           </Col>

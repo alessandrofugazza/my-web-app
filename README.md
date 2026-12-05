@@ -16,7 +16,8 @@ source entries back to the buffer. Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
 including after a rename. Removing a Windows topic does not delete its website
 workspace; restoring the same ID makes it available again. Website workspaces
-are not synchronized into the Windows application.
+are not synchronized into the Windows application. Successful saves, moves,
+deletions, and refreshes show a confirmation toast; errors remain visible.
 
 ## To-do list
 
