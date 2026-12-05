@@ -32,14 +32,21 @@ import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
 
-function TopicDetails({ topic }: { topic: WindowsTopic }) {
+function TopicDetails({ topic, disabled, deleteDisabled, onDelete }: {
+  topic: WindowsTopic
+  disabled: boolean
+  deleteDisabled: boolean
+  onDelete: () => void
+}) {
   const { cover, ...otherDetails } = topic.details ?? {}
   return (
     <Card className="shadow-sm border-secondary mb-3">
       <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
       <Card.Body>
         <p className="mb-2">Topic ID: {topic.id}</p>
-        <p className="text-secondary">Windows topics cannot be renamed or deleted on this site. Make these changes in the Windows app and sync.</p>
+        <p className="text-secondary">Rename Windows topics in the Windows app and sync.</p>
+        <Button size="sm" variant="outline-danger" disabled={disabled || deleteDisabled} onClick={onDelete}>Delete topic</Button>
+        {deleteDisabled && <p className="form-text mb-0">Save or discard unsaved changes before deleting the topic.</p>}
         {typeof topic.snapshot?.incomplete === 'boolean' && (
           <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
         )}
@@ -394,7 +401,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const countsLoading = countsResult?.key !== `${revision}:${countsRevision}`
   const counts = countsLoading ? null : countsResult?.counts
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
-  function onTopicDeleted(topicId: string) {
+  function onTopicDeleted(topicId: string, source: 'windows' | 'website') {
     setTopics((current) => current.filter(({ topic }) => topic.id !== topicId))
     setClassifications((current) => {
       if (!current) return current
@@ -404,8 +411,13 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     })
     setSelectedId(null)
     setDeleteOpen(false)
+    if (source === 'windows') {
+      setAppState(null)
+      setRevision((current) => current + 1)
+    }
     refreshBuffer()
-    notifySuccess('Website topic deleted.')
+    refreshCounts()
+    notifySuccess('Topic deleted.')
   }
   const handleSorted = useCallback((topicId: string) => {
     if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
@@ -438,7 +450,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           if (canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSubtopicsDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
-      <p className="text-secondary">Add website topics or use Windows topics. Windows app data is read-only here; all workspaces are saved separately.</p>
+      <p className="text-secondary">Add website topics or use Windows topics. Windows app data is shown here; all workspaces are saved separately.</p>
       {loading ? (
         <Spinner animation="border" role="status"><span className="visually-hidden">Loading topics...</span></Spinner>
       ) : (
@@ -557,7 +569,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           <Col lg={8}>
             {selectedTopic ? (
               <>
-                {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic} /> : (
+                {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic}
+                  disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
+                  deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
+                  onDelete={() => setDeleteOpen(true)} /> : (
                   <WebsiteTopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic} userId={userId}
                     disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
                     deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
@@ -577,9 +592,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} onCountsChange={refreshCounts} />
                 </fieldset>
-                {deleteOpen && selectedTopic.source === 'website' && (
-                  <TopicDeleteModal topicId={selectedTopic.topic.id} onCancel={() => setDeleteOpen(false)}
-                    onDeleted={() => onTopicDeleted(selectedTopic.topic.id)} />
+                {deleteOpen && (
+                  <TopicDeleteModal topicId={selectedTopic.topic.id} source={selectedTopic.source} onCancel={() => setDeleteOpen(false)}
+                    onDeleted={() => onTopicDeleted(selectedTopic.topic.id, selectedTopic.source)} />
                 )}
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}

@@ -7,8 +7,9 @@ import { supabase } from '../supabase'
 import { parseTopicDeletionSummary } from './topicDeletion'
 import type { TopicDeletionSummary } from './topicDeletion'
 
-export default function TopicDeleteModal({ topicId, onCancel, onDeleted }: {
+export default function TopicDeleteModal({ topicId, source, onCancel, onDeleted }: {
   topicId: string
+  source: 'windows' | 'website'
   onCancel: () => void
   onDeleted: () => void
 }) {
@@ -19,7 +20,8 @@ export default function TopicDeleteModal({ topicId, onCancel, onDeleted }: {
   useEffect(() => {
     let active = true
     async function load() {
-      const { data, error } = await supabase.rpc('website_topic_deletion_summary', { p_topic_id: topicId })
+      const { data, error } = await supabase.rpc(
+        source === 'windows' ? 'website_windows_topic_deletion_summary' : 'website_topic_deletion_summary', { p_topic_id: topicId })
       if (!active) return
       if (error) setError(`Could not check topic contents: ${error.message}`)
       else {
@@ -29,13 +31,13 @@ export default function TopicDeleteModal({ topicId, onCancel, onDeleted }: {
     }
     void load()
     return () => { active = false }
-  }, [topicId])
+  }, [topicId, source])
 
   async function remove() {
     if (!summary || deleting) return
     setDeleting(true)
     setError(null)
-    const { error } = await supabase.rpc('website_delete_note_topic', {
+    const { error } = await supabase.rpc(source === 'windows' ? 'website_delete_windows_topic' : 'website_delete_note_topic', {
       p_topic_id: topicId, p_fingerprint: summary.fingerprint,
     })
     if (error) {
@@ -48,12 +50,13 @@ export default function TopicDeleteModal({ topicId, onCancel, onDeleted }: {
   const otherSections = summary && Object.entries(summary.sections).filter(([section]) => section !== 'learn' && section !== 'sources')
   return (
     <Modal show onHide={() => { if (!deleting) onCancel() }} aria-labelledby="delete-topic-title" centered>
-      <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">Delete website topic</Modal.Title></Modal.Header>
+      <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">Delete {source === 'windows' ? 'Windows' : 'website'} topic</Modal.Title></Modal.Header>
       <Modal.Body>
         {!summary && !error && <Spinner animation="border" role="status"><span className="visually-hidden">Checking topic contents...</span></Spinner>}
         {summary && (
           <>
             <p className="text-break">Permanently delete <strong>{summary.name}</strong> and its saved contents?</p>
+            {source === 'windows' && <p>This also deletes its Windows notes, saved tabs, and study history. Update the Windows app on every computer, then load cloud data before saving.</p>}
             <ul>
               <li>Subtopics to learn: {summary.subtopics}</li>
               <li>Learn: {summary.sections.learn ?? 0}</li>
