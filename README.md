@@ -5,7 +5,8 @@
 Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205150000_note_keeping_buffer.sql` and
 `supabase/migrations/20261205160000_website_note_topics.sql` and
-`supabase/migrations/20261205170000_topic_resources.sql` once in
+`supabase/migrations/20261205170000_topic_resources.sql` and
+`supabase/migrations/20261205180000_note_topic_classification.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -14,6 +15,9 @@ including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
 Topics are listed alphabetically, regardless of Windows app priority.
+Manage account-private categories and tags on the page. Each Windows or website
+topic can have one optional category and multiple tags. An assigned category or
+tag cannot be deleted until it is removed from every topic.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each

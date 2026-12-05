@@ -13,8 +13,11 @@ import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
+import TopicClassification from './TopicClassification'
+import TopicLabelManager from './TopicLabelManager'
 import { combineNoteTopics } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
+import { useTopicLabels } from './useTopicLabels'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
@@ -78,8 +81,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [topicSaveError, setTopicSaveError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [bufferDirty, setBufferDirty] = useState(false)
+  const [classificationDirty, setClassificationDirty] = useState(false)
+  const [labelsDirty, setLabelsDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [bufferBusy, setBufferBusy] = useState(false)
+  const [classificationBusy, setClassificationBusy] = useState(false)
   const [bufferRevision, setBufferRevision] = useState(0)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
@@ -88,6 +94,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     const id = nextNotificationId.current++
     setNotifications((current) => [...current, { id, message }])
   }, [])
+  const labels = useTopicLabels(userId, notifySuccess)
 
   useEffect(() => {
     let active = true
@@ -124,7 +131,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !topicName) return
+    if (!dirty && !bufferDirty && !classificationDirty && !labelsDirty && !topicName) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -146,7 +153,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, topicName])
+  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName])
 
   async function addWebsiteTopic(event: FormEvent) {
     event.preventDefault()
@@ -179,7 +186,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }
 
   function canDiscard() {
-    return !dirty || window.confirm('Discard unsaved topic changes?')
+    return (!dirty && !classificationDirty) || window.confirm('Discard unsaved topic changes?')
   }
 
   const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
@@ -206,13 +213,14 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       </ToastContainer>
       <h1 className="mb-4">Note Keeping</h1>
       <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && topics.length > 0}
-        revision={bufferRevision} workspaceDirty={dirty} workspaceBusy={busy}
+        revision={bufferRevision} workspaceDirty={dirty || classificationDirty} workspaceBusy={busy || classificationBusy}
         onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess} />
+      <TopicLabelManager labels={labels} onDirtyChange={setLabelsDirty} />
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
-        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || topicSaving} onClick={() => {
-          if (canDiscard()) { setDirty(false); setRevision((current) => current + 1); refreshBuffer() }
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving} onClick={() => {
+          if (canDiscard()) { setDirty(false); setClassificationDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
       <p className="text-secondary">Add website topics or use Windows topics. Windows app data is read-only here; all workspaces are saved separately.</p>
@@ -249,9 +257,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
                   <ListGroup>
                     {visibleTopics.map(({ topic, source }) => (
-                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || topicSaving}
+                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || classificationBusy || topicSaving}
                         onClick={() => {
-                          if (topic.id !== selectedId && canDiscard()) { setDirty(false); setSelectedId(topic.id) }
+                          if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setSelectedId(topic.id) }
                         }}>
                         {topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span>
                       </ListGroup.Item>
@@ -270,7 +278,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     <Card.Body>Website topic</Card.Body>
                   </Card>
                 )}
-                <fieldset disabled={bufferBusy}>
+                <fieldset disabled={bufferBusy || busy}>
+                  <TopicClassification key={selectedTopic.topic.id} topicId={selectedTopic.topic.id} labels={labels}
+                    onDirtyChange={setClassificationDirty} onBusyChange={setClassificationBusy} onSuccess={notifySuccess} />
+                </fieldset>
+                <fieldset disabled={bufferBusy || classificationBusy}>
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} />
                 </fieldset>
