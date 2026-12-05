@@ -14,11 +14,14 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import TopicClassification from './TopicClassification'
+import TopicCountIcons from './TopicCountIcons'
 import TopicDeleteModal from './TopicDeleteModal'
 import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import TopicStatusFields from './TopicStatusFields'
 import TopicSubtopics from './TopicSubtopics'
+import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
+import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
 import { combineNoteTopics, renameWebsiteTopic } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
 import { matchesTopicFilters } from './classificationData'
@@ -185,6 +188,22 @@ async function loadTopicClassifications(userId: string) {
   return { classifications, error: null }
 }
 
+async function loadWorkspaceCounts() {
+  const rows: unknown[] = []
+  while (true) {
+    const { data, error, count } = await supabase.rpc('website_topic_workspace_counts', {}, { count: 'exact' })
+      .select('*').order('topic_id').range(rows.length, rows.length + 999)
+    if (error || !Array.isArray(data) || count === null || (data.length === 0 && rows.length < count)) {
+      return { counts: null, error: error?.message ?? 'Could not retrieve all topic counts.' }
+    }
+    rows.push(...data)
+    if (rows.length >= count) {
+      try { return { counts: parseTopicWorkspaceCounts(rows), error: null } }
+      catch (reason) { return { counts: null, error: reason instanceof Error ? reason.message : 'Invalid topic counts.' } }
+    }
+  }
+}
+
 function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
@@ -222,6 +241,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [bufferRevision, setBufferRevision] = useState(0)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
+  const [countsRevision, setCountsRevision] = useState(0)
+  const [countsResult, setCountsResult] = useState<{ key: string; counts: Map<string, TopicWorkspaceCounts> | null; error: string | null } | null>(null)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
   const nextNotificationId = useRef(0)
   const notifySuccess = useCallback((message: string) => {
@@ -236,6 +257,17 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     setTopics((current) => renameWebsiteTopic(current, updated))
     notifySuccess('Topic name updated.')
   }, [notifySuccess])
+  const refreshCounts = useCallback(() => setCountsRevision((current) => current + 1), [])
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const result = await loadWorkspaceCounts()
+      if (active) setCountsResult({ key: `${revision}:${countsRevision}`, ...result })
+    }
+    void load()
+    return () => { active = false }
+  }, [revision, countsRevision, userId])
 
   useEffect(() => {
     let active = true
@@ -357,6 +389,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const categoryNames = new Map(labels.categories.map(({ id, name }) => [id, name]))
   const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
+  const countsLoading = countsResult?.key !== `${revision}:${countsRevision}`
+  const counts = countsLoading ? null : countsResult?.counts
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
   function onTopicDeleted(topicId: string) {
     setTopics((current) => current.filter(({ topic }) => topic.id !== topicId))
@@ -373,7 +407,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }
   const handleSorted = useCallback((topicId: string) => {
     if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
-  }, [selectedId])
+    refreshCounts()
+  }, [selectedId, refreshCounts])
 
   return (
     <div className="my-4">
@@ -409,6 +444,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         {error && <Alert variant="danger">{error}</Alert>}
         {websiteError && <Alert variant="danger">{websiteError}</Alert>}
         {classificationsError && <Alert variant="danger">Could not load topic details: {classificationsError} Refresh from database to try again.</Alert>}
+        {!countsLoading && countsResult?.error && <Alert variant="danger">Could not load topic counts: {countsResult.error} Refresh from database to try again.</Alert>}
         <Row className="g-4">
           <Col lg={4}>
             <Card className="shadow-sm border-secondary">
@@ -466,6 +502,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     {labels.tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
                   </Form.Select>
                 </Form.Group>
+                <Button type="button" variant="outline-secondary" className="mb-3"
+                  disabled={!search && !categoryFilter && !tagFilter}
+                  onClick={() => { setSearch(''); setCategoryFilter(''); setTagFilter('') }}>
+                  Clear filters
+                </Button>
+                {countsLoading && <div className="small text-secondary mb-2" role="status">Loading topic counts...</div>}
                 {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
                   <ListGroup>
                     {visibleTopics.map(({ topic, source }) => {
@@ -476,6 +518,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                             if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSubtopicsDirty(false); setSelectedId(topic.id) }
                           }}>
                           <div>{topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span></div>
+                          {counts && <TopicCountIcons counts={counts.get(topic.id) ?? emptyTopicWorkspaceCounts} />}
                           {classificationAvailable && classification && (
                             <>
                               {(classification.categoryId || classification.tagIds.length > 0 || classification.relevance !== null || classification.onHold) && (
@@ -516,11 +559,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 </fieldset>
                 <fieldset disabled={bufferBusy || classificationBusy || busy || deleteOpen}>
                   <TopicSubtopics key={selectedTopic.topic.id} userId={userId} topicId={selectedTopic.topic.id}
-                    onDirtyChange={setSubtopicsDirty} onBusyChange={setSubtopicsBusy} onSuccess={notifySuccess} />
+                    onDirtyChange={setSubtopicsDirty} onBusyChange={setSubtopicsBusy} onSuccess={notifySuccess} onCountsChange={refreshCounts} />
                 </fieldset>
                 <fieldset disabled={bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}>
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
-                    onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} />
+                    onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} onCountsChange={refreshCounts} />
                 </fieldset>
                 {deleteOpen && selectedTopic.source === 'website' && (
                   <TopicDeleteModal topicId={selectedTopic.topic.id} onCancel={() => setDeleteOpen(false)}

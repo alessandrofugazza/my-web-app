@@ -77,12 +77,13 @@ function SubtopicFields({ id, fields, disabled, onChange }: {
   )
 }
 
-export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyChange, onSuccess }: {
+export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyChange, onSuccess, onCountsChange }: {
   userId: string
   topicId: string
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
+  onCountsChange: () => void
 }) {
   const [entries, setEntries] = useState<Subtopic[]>([])
   const [draft, setDraft] = useState<Fields>(emptyFields)
@@ -146,7 +147,7 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
       const saved = result.data
       setEntries((current) => entry ? current.map((item) => item.id === entry.id ? saved : item) : [saved, ...current])
       if (entry) setEditing(null)
-      else setDraft(emptyFields)
+      else { setDraft(emptyFields); onCountsChange() }
       onSuccess(entry ? 'Subtopic saved.' : 'Subtopic added.')
     }
     setSaving(false)
@@ -164,6 +165,7 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
     else {
       setEntries((current) => current.filter((entry) => entry.id !== pendingDelete.id))
       setPendingDelete(null)
+      onCountsChange()
       onSuccess('Subtopic deleted.')
     }
     setSaving(false)

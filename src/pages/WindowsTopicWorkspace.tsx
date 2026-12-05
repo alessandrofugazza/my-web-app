@@ -80,13 +80,14 @@ async function loadEntries(userId: string, topicId: string) {
   }
 }
 
-export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange, onSuccess, onBufferChange }: {
+export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange, onSuccess, onBufferChange, onCountsChange }: {
   userId: string
   topicId: string
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
   onBufferChange: () => void
+  onCountsChange: () => void
 }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
@@ -155,6 +156,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       setEntries((current) => [data, ...current])
       setDrafts((current) => ({ ...current, [section]: '' }))
       if (section === 'sources') setResourceDraft(emptyResourceFields)
+      onCountsChange()
       onSuccess(`Added to ${sections.find((item) => item.id === section)?.label ?? section}.`)
     }
     setSaving(false)
@@ -172,7 +174,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setEditing(null)
-      if (changes.section === 'buffer') onBufferChange()
+      if (changes.section === 'buffer') { onBufferChange(); onCountsChange() }
       onSuccess(changes.section
         ? `Moved to ${changes.section === 'buffer' ? 'Notes buffer' : sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
         : 'Entry saved.')
@@ -193,6 +195,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       setEntries((current) => current.filter((entry) => entry.id !== pendingDelete.id))
       if (editing?.id === pendingDelete.id) setEditing(null)
       setPendingDelete(null)
+      onCountsChange()
       onSuccess('Entry deleted.')
     }
     setSaving(false)
@@ -212,6 +215,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else if (!result.data) setError('The notepad changed elsewhere. Copy your text and reload the page before saving.')
     else {
       setSavedNotepad(result.data)
+      onCountsChange()
       onSuccess('Notepad saved.')
     }
     setSaving(false)

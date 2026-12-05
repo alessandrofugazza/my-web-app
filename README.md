@@ -12,7 +12,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205210000_create_topic_with_status.sql` and
 `supabase/migrations/20261205220000_rename_website_note_topics.sql` and
 `supabase/migrations/20261205230000_topic_subtopics.sql` and
-`supabase/migrations/20261206000000_delete_website_note_topics.sql` once in
+`supabase/migrations/20261206000000_delete_website_note_topics.sql` and
+`supabase/migrations/20261206010000_topic_workspace_counts.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -33,6 +34,9 @@ tags can also be added and assigned while creating a website topic. When editing
 an existing topic, save its topic details to apply changes.
 The topic list shows saved categories and tags and can be filtered by category,
 tag, and name together, including topics without a category or tags.
+Clear filters resets the search, category, and tag filters together.
+Topic previews show icons and counts for subtopics, Learn, and resources; the
+notepad icon shows 1 when it contains text and 0 when it is empty.
 Each topic can also have a relevance from 1 to 5 and an on-hold status with an
 optional reason, including when creating a website topic. The reason is retained
 when the hold is turned off.
