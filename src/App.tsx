@@ -1,7 +1,7 @@
 import './App.css'
 
 import Container from 'react-bootstrap/Container'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AppNavbar from './components/AppNavbar'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -81,13 +81,14 @@ function App() {
               }
             />
             <Route
-              path="/windows-topics"
+              path="/note-keeping"
               element={
                 <ProtectedRoute>
                   <WindowsTopics />
                 </ProtectedRoute>
               }
             />
+            <Route path="/windows-topics" element={<Navigate to="/note-keeping" replace />} />
           </Routes>
         </Container>
       </div>

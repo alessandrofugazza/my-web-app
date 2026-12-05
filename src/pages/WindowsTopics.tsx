@@ -11,6 +11,7 @@ import Toast from 'react-bootstrap/Toast'
 import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
+import NoteBuffer from './NoteBuffer'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
@@ -54,7 +55,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [bufferDirty, setBufferDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [bufferBusy, setBufferBusy] = useState(false)
+  const [bufferRevision, setBufferRevision] = useState(0)
+  const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
   const nextNotificationId = useRef(0)
   const notifySuccess = useCallback((message: string) => {
@@ -86,7 +91,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty && !bufferDirty) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -108,7 +113,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty])
+  }, [dirty, bufferDirty])
 
   function canDiscard() {
     return !dirty || window.confirm('Discard unsaved topic changes?')
@@ -117,6 +122,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const selectedTopic = topics.find((topic) => topic.id === selectedId)
   const visibleTopics = topics.filter((topic) => topic.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
   const loading = loadedRevision !== revision
+  const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
+  const handleSorted = useCallback((topicId: string) => {
+    if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
+  }, [selectedId])
 
   return (
     <div className="my-4">
@@ -132,10 +141,15 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           </Toast>
         ))}
       </ToastContainer>
+      <h1 className="mb-4">Note Keeping</h1>
+      <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && !error}
+        revision={bufferRevision} workspaceDirty={dirty} workspaceBusy={busy}
+        onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess} />
+      <section aria-labelledby="windows-topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 className="mb-0">Windows Topics</h1>
-        <Button variant="outline-primary" disabled={loading || busy} onClick={() => {
-          if (canDiscard()) { setDirty(false); setRevision((current) => current + 1) }
+        <h2 id="windows-topics-heading" className="h3 mb-0">Windows Topics</h2>
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy} onClick={() => {
+          if (canDiscard()) { setDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
       <p className="text-secondary">Windows app data is read-only here. The workspace below is saved separately to your account.</p>
@@ -164,7 +178,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 {visibleTopics.length === 0 ? <p className="text-secondary mb-0">No matching topics.</p> : (
                   <ListGroup>
                     {visibleTopics.map((topic) => (
-                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy}
+                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy}
                         onClick={() => {
                           if (topic.id !== selectedId && canDiscard()) { setDirty(false); setSelectedId(topic.id) }
                         }}>
@@ -180,13 +194,16 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             {selectedTopic ? (
               <>
                 <TopicDetails topic={selectedTopic} />
-                <WindowsTopicWorkspace key={selectedTopic.id} userId={userId} topicId={selectedTopic.id}
-                  onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} />
+                <fieldset disabled={bufferBusy}>
+                  <WindowsTopicWorkspace key={`${selectedTopic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.id}
+                    onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} />
+                </fieldset>
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}
           </Col>
         </Row>
       )}
+      </section>
     </div>
   )
 }

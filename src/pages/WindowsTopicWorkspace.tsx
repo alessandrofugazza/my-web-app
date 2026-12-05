@@ -8,7 +8,6 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
-import { isJsonObject } from './windowsTopicSnapshot'
 
 type Section = 'buffer' | 'learn' | 'sources'
 interface Entry {
@@ -20,8 +19,7 @@ interface Entry {
   created_at: string
 }
 
-const sections: { id: Section; label: string; placeholder: string }[] = [
-  { id: 'buffer', label: 'Notes buffer', placeholder: 'Capture a note to organize later' },
+const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: string }[] = [
   { id: 'learn', label: 'Learn', placeholder: 'Add something to learn' },
   { id: 'sources', label: 'Future sources of learning', placeholder: 'Add a source, link, or description' },
 ]
@@ -46,12 +44,13 @@ async function loadEntries(userId: string, topicId: string) {
   }
 }
 
-export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange, onSuccess }: {
+export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, onBusyChange, onSuccess, onBufferChange }: {
   userId: string
   topicId: string
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
+  onBufferChange: () => void
 }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
@@ -128,8 +127,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setEditing(null)
+      if (changes.section === 'buffer') onBufferChange()
       onSuccess(changes.section
-        ? `Moved to ${sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
+        ? `Moved to ${changes.section === 'buffer' ? 'Notes buffer' : sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
         : 'Entry saved.')
     }
     setSaving(false)
@@ -149,25 +149,6 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       if (editing?.id === pendingDelete.id) setEditing(null)
       setPendingDelete(null)
       onSuccess('Entry deleted.')
-    }
-    setSaving(false)
-  }
-
-  async function moveToNotepad(entry: Entry) {
-    setSaving(true)
-    setError(null)
-    const { data, error: moveError } = await supabase.rpc('website_move_topic_entry_to_notepad', {
-      p_entry_id: entry.id, p_revision: entry.revision,
-    })
-    if (moveError) setError(`Could not move note to notepad: ${moveError.message}`)
-    else if (!isJsonObject(data) || typeof data.content !== 'string' || typeof data.revision !== 'string') {
-      setError('The server returned an invalid notepad. Reload the page.')
-    }
-    else {
-      setEntries((current) => current.filter((item) => item.id !== entry.id))
-      setNotepad(data.content)
-      setSavedNotepad({ content: data.content, revision: data.revision })
-      onSuccess('Moved to notepad.')
     }
     setSaving(false)
   }
@@ -237,21 +218,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                             onClick={() => { setEditing(entry); setEditContent(entry.content) }}>Edit</Button>
                           <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
                             onClick={() => { setError(null); setPendingDelete(entry) }}>Delete</Button>
-                          {section.id === 'buffer' && (
-                            <>
-                              <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
-                                onClick={() => void updateEntry(entry, { section: 'learn' })}>Move to Learn</Button>
-                              <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
-                                onClick={() => void updateEntry(entry, { section: 'sources' })}>Move to sources</Button>
-                              <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null || notepadDirty}
-                                title={notepadDirty ? 'Save or discard notepad changes first' : undefined}
-                                onClick={() => void moveToNotepad(entry)}>Move to notepad</Button>
-                            </>
-                          )}
-                          {section.id !== 'buffer' && (
-                            <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
-                              onClick={() => void updateEntry(entry, { section: 'buffer' })}>Move to buffer</Button>
-                          )}
+                          <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
+                            onClick={() => void updateEntry(entry, { section: 'buffer' })}>Move to buffer</Button>
                         </div>
                       </>
                     )}
