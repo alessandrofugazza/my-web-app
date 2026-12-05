@@ -18,6 +18,8 @@ import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import { combineNoteTopics } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
+import { matchesTopicFilters } from './classificationData'
+import type { TopicListClassification } from './classificationData'
 import { useTopicLabels } from './useTopicLabels'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
@@ -68,11 +70,47 @@ async function loadWebsiteTopics(userId: string) {
   }
 }
 
+async function loadClassificationRows<T>(userId: string, table: string, columns: string, order: string[]) {
+  const rows: T[] = []
+  while (true) {
+    let query = supabase.from(table).select(columns, { count: 'exact' }).eq('user_id', userId)
+    for (const column of order) query = query.order(column)
+    const { data, error, count } = await query.range(rows.length, rows.length + 999).overrideTypes<T[], { merge: false }>()
+    if (error || count === null || (data.length === 0 && rows.length < count)) {
+      return { rows: null, error: error?.message ?? 'Could not retrieve all classifications.' }
+    }
+    rows.push(...data)
+    if (rows.length >= count) return { rows, error: null }
+  }
+}
+
+async function loadTopicClassifications(userId: string) {
+  const [categories, tags] = await Promise.all([
+    loadClassificationRows<{ topic_id: string; category_id: string | null }>(
+      userId, 'note_topic_classifications', 'topic_id, category_id', ['topic_id']),
+    loadClassificationRows<{ topic_id: string; tag_id: string }>(
+      userId, 'note_topic_tag_assignments', 'topic_id, tag_id', ['topic_id', 'tag_id']),
+  ])
+  if (!categories.rows || !tags.rows) return { classifications: null, error: categories.error ?? tags.error }
+  const classifications = new Map<string, TopicListClassification>()
+  for (const row of categories.rows) classifications.set(row.topic_id, { categoryId: row.category_id, tagIds: [] })
+  for (const row of tags.rows) {
+    const classification = classifications.get(row.topic_id)
+    if (!classification) return { classifications: null, error: 'Classifications changed while loading. Refresh and try again.' }
+    classification.tagIds.push(row.tag_id)
+  }
+  return { classifications, error: null }
+}
+
 function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [tagFilter, setTagFilter] = useState('')
+  const [classifications, setClassifications] = useState<Map<string, TopicListClassification> | null>(null)
+  const [classificationsError, setClassificationsError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -99,16 +137,22 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     const id = nextNotificationId.current++
     setNotifications((current) => [...current, { id, message }])
   }, [])
-  const labels = useTopicLabels(userId, notifySuccess)
+  const labels = useTopicLabels(userId, notifySuccess, revision)
+  const updateClassification = useCallback((topicId: string, classification: TopicListClassification) => {
+    setClassifications((current) => current && new Map(current).set(topicId, classification))
+  }, [])
 
   useEffect(() => {
     let active = true
     async function load() {
-      const [windowsResult, websiteResult] = await Promise.all([
+      const [windowsResult, websiteResult, classificationResult] = await Promise.all([
         supabase.rpc('website_load_windows_topics'),
         loadWebsiteTopics(userId),
+        loadTopicClassifications(userId),
       ])
       if (!active) return
+      setClassifications(classificationResult.classifications)
+      setClassificationsError(classificationResult.error)
       let windows: WindowsTopic[] = []
       let windowsError: string | null = null
       if (windowsResult.error) windowsError = `Could not load Windows topics: ${windowsResult.error.message}`
@@ -124,7 +168,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       setWebsiteError(websiteResult.error ? `Could not load website topics: ${websiteResult.error}` : null)
       try {
         setTopics(combineNoteTopics(windows, websiteResult.topics ?? []))
-        if (revision > 0 && !windowsError && !websiteResult.error) notifySuccess('Topics refreshed.')
+        if (revision > 0 && !windowsError && !websiteResult.error && !classificationResult.error) notifySuccess('Topics refreshed.')
       } catch (combineError) {
         setTopics([])
         setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
@@ -180,6 +224,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     else {
       const newTopic: WebsiteTopic = { id: data.id, name: data.name }
+      updateClassification(newTopic.id, { categoryId: newTopicCategory, tagIds: newTopicTags })
       setTopicName('')
       setNewTopicCategory(null)
       setNewTopicTags([])
@@ -202,7 +247,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }
 
   const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
-  const visibleTopics = topics.filter(({ topic }) => topic.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  const classificationAvailable = classifications !== null && !labels.loading && !labels.loadError
+  const visibleTopics = topics.filter(({ topic }) => matchesTopicFilters(topic.name, classifications?.get(topic.id),
+    search, classificationAvailable ? categoryFilter : '', classificationAvailable ? tagFilter : ''))
+  const categoryNames = new Map(labels.categories.map(({ id, name }) => [id, name]))
+  const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
   const handleSorted = useCallback((topicId: string) => {
@@ -231,7 +280,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
-        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving || labels.saving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
           if (canDiscard()) { setDirty(false); setClassificationDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
@@ -242,6 +291,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         <>
         {error && <Alert variant="danger">{error}</Alert>}
         {websiteError && <Alert variant="danger">{websiteError}</Alert>}
+        {classificationsError && <Alert variant="danger">Could not load topic categories and tags: {classificationsError} Refresh from database to try again.</Alert>}
         <Row className="g-4">
           <Col lg={4}>
             <Card className="shadow-sm border-secondary">
@@ -272,16 +322,49 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   <Form.Label>Search topics</Form.Label>
                   <Form.Control value={search} onChange={(event) => setSearch(event.target.value)} />
                 </Form.Group>
+                <Form.Group controlId="topic-category-filter" className="mb-3">
+                  <Form.Label>Filter by category</Form.Label>
+                  <Form.Select value={categoryFilter} disabled={!classificationAvailable}
+                    onChange={(event) => setCategoryFilter(event.target.value)}>
+                    <option value="">All categories</option>
+                    <option value="unassigned">No category</option>
+                    {categoryFilter && categoryFilter !== 'unassigned' && !categoryNames.has(categoryFilter) && (
+                      <option value={categoryFilter}>Unavailable category</option>
+                    )}
+                    {labels.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </Form.Select>
+                </Form.Group>
+                <Form.Group controlId="topic-tag-filter" className="mb-3">
+                  <Form.Label>Filter by tag</Form.Label>
+                  <Form.Select value={tagFilter} disabled={!classificationAvailable}
+                    onChange={(event) => setTagFilter(event.target.value)}>
+                    <option value="">All tags</option>
+                    <option value="unassigned">No tags</option>
+                    {tagFilter && tagFilter !== 'unassigned' && !tagNames.has(tagFilter) && (
+                      <option value={tagFilter}>Unavailable tag</option>
+                    )}
+                    {labels.tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                  </Form.Select>
+                </Form.Group>
                 {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
                   <ListGroup>
-                    {visibleTopics.map(({ topic, source }) => (
-                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || classificationBusy || topicSaving}
-                        onClick={() => {
-                          if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setSelectedId(topic.id) }
-                        }}>
-                        {topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span>
-                      </ListGroup.Item>
-                    ))}
+                    {visibleTopics.map(({ topic, source }) => {
+                      const classification = classifications?.get(topic.id)
+                      return (
+                        <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || classificationBusy || topicSaving}
+                          onClick={() => {
+                            if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setSelectedId(topic.id) }
+                          }}>
+                          <div>{topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span></div>
+                          {classificationAvailable && classification && (classification.categoryId || classification.tagIds.length > 0) && (
+                            <div className="d-flex flex-wrap gap-1 mt-1">
+                              {classification.categoryId && <span className="badge text-bg-secondary">Category: {categoryNames.get(classification.categoryId) ?? 'Unavailable category'}</span>}
+                              {classification.tagIds.map((id) => <span className="badge text-bg-info" key={id}>Tag: {tagNames.get(id) ?? 'Unavailable tag'}</span>)}
+                            </div>
+                          )}
+                        </ListGroup.Item>
+                      )
+                    })}
                   </ListGroup>
                 )}
               </Card.Body>
@@ -298,7 +381,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 )}
                 <fieldset disabled={bufferBusy || busy}>
                   <TopicClassification key={selectedTopic.topic.id} topicId={selectedTopic.topic.id} labels={labels}
-                    onDirtyChange={setClassificationDirty} onBusyChange={setClassificationBusy} onSuccess={notifySuccess} />
+                    onDirtyChange={setClassificationDirty} onBusyChange={setClassificationBusy} onSuccess={notifySuccess}
+                    onClassificationChange={updateClassification} />
                 </fieldset>
                 <fieldset disabled={bufferBusy || classificationBusy}>
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}

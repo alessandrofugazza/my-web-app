@@ -11,12 +11,13 @@ import { classificationChanged, parseTopicClassification } from './classificatio
 import type { TopicClassification as Classification } from './classificationData'
 import type { useTopicLabels } from './useTopicLabels'
 
-export default function TopicClassification({ topicId, labels, onDirtyChange, onBusyChange, onSuccess }: {
+export default function TopicClassification({ topicId, labels, onDirtyChange, onBusyChange, onSuccess, onClassificationChange }: {
   topicId: string
   labels: ReturnType<typeof useTopicLabels>
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
+  onClassificationChange: (topicId: string, classification: Classification) => void
 }) {
   const [saved, setSaved] = useState<Classification | null>(null)
   const [categoryId, setCategoryId] = useState<string | null>(null)
@@ -43,6 +44,7 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
           setSaved(classification)
           setCategoryId(classification.categoryId)
           setTagIds(classification.tagIds)
+          onClassificationChange(topicId, classification)
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : 'Could not read the topic classification.')
         }
@@ -51,7 +53,7 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
     }
     void load()
     return () => { active = false }
-  }, [topicId])
+  }, [topicId, onClassificationChange])
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -68,6 +70,7 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
         setSaved(classification)
         setCategoryId(classification.categoryId)
         setTagIds(classification.tagIds)
+        onClassificationChange(topicId, classification)
         onSuccess('Category and tags saved.')
       } catch (reason) {
         setError(reason instanceof Error ? `${reason.message} Reload the page.` : 'Invalid save response. Reload the page.')

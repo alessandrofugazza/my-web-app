@@ -24,10 +24,11 @@ function sorted(labels: TopicLabel[]) {
   return [...labels].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id))
 }
 
-export function useTopicLabels(userId: string, onSuccess: (message: string) => void) {
+export function useTopicLabels(userId: string, onSuccess: (message: string) => void, revision: number) {
   const [categories, setCategories] = useState<TopicLabel[]>([])
   const [tags, setTags] = useState<TopicLabel[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
+  const loading = loadedRevision !== revision
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -42,12 +43,13 @@ export function useTopicLabels(userId: string, onSuccess: (message: string) => v
       } else {
         setCategories(sorted(categoryResult.labels))
         setTags(sorted(tagResult.labels))
+        setLoadError(null)
       }
-      setLoading(false)
+      setLoadedRevision(revision)
     }
     void load()
     return () => { active = false }
-  }, [userId])
+  }, [userId, revision])
 
   async function mutate(kind: LabelKind, operation: 'add' | 'edit' | 'delete', name: string, label?: TopicLabel) {
     const trimmed = name.trim()

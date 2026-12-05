@@ -104,7 +104,7 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
       </Collapse>
       <ConfirmDeleteModal show={pendingDelete !== null}
         message={`Delete ${pendingDelete?.kind ?? 'item'} "${pendingDelete?.label.name ?? ''}"? Assigned items cannot be deleted.`}
-        error={labels.error} busy={labels.saving} onCancel={() => { setPendingDelete(null); labels.setError(null) }}
+        error={labels.error} busy={labels.saving || labels.loading} onCancel={() => { setPendingDelete(null); labels.setError(null) }}
         onConfirm={() => {
           if (pendingDelete) void labels.mutate(pendingDelete.kind, 'delete', '', pendingDelete.label)
             .then((result) => { if (result.label) setPendingDelete(null) })

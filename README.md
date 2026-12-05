@@ -21,6 +21,8 @@ topic can have one optional category and multiple tags. An assigned category or
 tag cannot be deleted until it is removed from every topic. New categories and
 tags can also be added and assigned while creating a website topic. When editing
 an existing topic, save its category and tags to apply the assignment.
+The topic list shows saved categories and tags and can be filtered by category,
+tag, and name together, including topics without a category or tags.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each

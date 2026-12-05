@@ -6,6 +6,18 @@ export interface TopicClassification {
   revision: string | null
 }
 
+export interface TopicListClassification {
+  categoryId: string | null
+  tagIds: string[]
+}
+
+export function matchesTopicFilters(name: string, classification: TopicListClassification | undefined,
+  search: string, category: string, tag: string) {
+  return name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+    && (!category || (category === 'unassigned' ? !classification?.categoryId : classification?.categoryId === category))
+    && (!tag || (tag === 'unassigned' ? !classification?.tagIds.length : classification?.tagIds.includes(tag)))
+}
+
 export function parseTopicClassification(value: unknown): TopicClassification {
   if (!isJsonObject(value) || (value.category_id !== null && typeof value.category_id !== 'string')
     || (value.revision !== null && typeof value.revision !== 'string')
