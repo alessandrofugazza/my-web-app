@@ -8,6 +8,8 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
+import { emptyResourceFields, resourceValues } from './resourceFields'
+import type { ResourceFields } from './resourceFields'
 
 type Section = 'buffer' | 'learn' | 'sources'
 interface Entry {
@@ -17,15 +19,49 @@ interface Entry {
   content: string
   revision: string
   created_at: string
+  last_edited_at: string | null
+  resource_comment: string | null
+  resource_relevance: number | null
+  resource_link: string | null
 }
 
 const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: string }[] = [
   { id: 'learn', label: 'Learn', placeholder: 'Add something to learn' },
-  { id: 'sources', label: 'Resources', placeholder: 'Add a resource, link, or description' },
+  { id: 'sources', label: 'Resources', placeholder: 'Resource title' },
 ]
 
 const emptyDrafts: Record<Section, string> = { buffer: '', learn: '', sources: '' }
-const columns = 'id, topic_id, section, content, revision, created_at'
+const columns = 'id, topic_id, section, content, revision, created_at, last_edited_at, resource_comment, resource_relevance, resource_link'
+
+function ResourceInputs({ id, fields, onChange, disabled }: {
+  id: string
+  fields: ResourceFields
+  onChange: (value: ResourceFields) => void
+  disabled: boolean
+}) {
+  return (
+    <>
+      <Form.Group controlId={`${id}-comment`} className="mt-2">
+        <Form.Label>Comment (optional)</Form.Label>
+        <Form.Control as="textarea" rows={2} value={fields.comment} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, comment: event.target.value })} />
+      </Form.Group>
+      <Form.Group controlId={`${id}-relevance`} className="mt-2">
+        <Form.Label>Relevance (optional)</Form.Label>
+        <Form.Select value={fields.relevance} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, relevance: event.target.value })}>
+          <option value="">Not set</option>
+          {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating}</option>)}
+        </Form.Select>
+      </Form.Group>
+      <Form.Group controlId={`${id}-link`} className="mt-2">
+        <Form.Label>Link (optional)</Form.Label>
+        <Form.Control type="url" placeholder="https://example.com" value={fields.link} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, link: event.target.value })} />
+      </Form.Group>
+    </>
+  )
+}
 
 async function loadEntries(userId: string, topicId: string) {
   const entries: Entry[] = []
@@ -56,6 +92,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
   const [editing, setEditing] = useState<Entry | null>(null)
   const [editContent, setEditContent] = useState('')
+  const [resourceDraft, setResourceDraft] = useState<ResourceFields>(emptyResourceFields)
+  const [resourceEdit, setResourceEdit] = useState<ResourceFields>(emptyResourceFields)
   const [pendingDelete, setPendingDelete] = useState<Entry | null>(null)
   const [notepad, setNotepad] = useState('')
   const [savedNotepad, setSavedNotepad] = useState<{ content: string; revision: string } | null>(null)
@@ -66,7 +104,11 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
 
   const notepadDirty = notepad !== (savedNotepad?.content ?? '')
   const dirty = notepadDirty || Object.values(drafts).some((draft) => draft.length > 0)
-    || (editing !== null && editContent !== editing.content)
+    || Object.values(resourceDraft).some((value) => value.length > 0)
+    || (editing !== null && (editContent !== editing.content
+      || (editing.section === 'sources' && (resourceEdit.comment !== (editing.resource_comment ?? '')
+        || resourceEdit.relevance !== (editing.resource_relevance?.toString() ?? '')
+        || resourceEdit.link !== (editing.resource_link ?? '')))))
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
@@ -101,21 +143,24 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       setError('Enter some text before adding an entry.')
       return
     }
+    const resource = section === 'sources' ? resourceValues(resourceDraft) : null
+    if (resource?.error) { setError(resource.error); return }
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
-      .insert({ user_id: userId, topic_id: topicId, section, content }).select(columns)
+      .insert({ user_id: userId, topic_id: topicId, section, content, ...resource?.values }).select(columns)
       .single().overrideTypes<Entry, { merge: false }>()
     if (saveError) setError(`Could not add entry: ${saveError.message}`)
     else {
       setEntries((current) => [data, ...current])
       setDrafts((current) => ({ ...current, [section]: '' }))
+      if (section === 'sources') setResourceDraft(emptyResourceFields)
       onSuccess(`Added to ${sections.find((item) => item.id === section)?.label ?? section}.`)
     }
     setSaving(false)
   }
 
-  async function updateEntry(entry: Entry, changes: { content?: string; section?: Section }) {
+  async function updateEntry(entry: Entry, changes: Partial<Pick<Entry, 'content' | 'section' | 'resource_comment' | 'resource_relevance' | 'resource_link'>>) {
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
@@ -184,10 +229,13 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
           <Card.Body>
             <Form onSubmit={(event) => void addEntry(event, section.id)} className="mb-3">
               <Form.Group controlId={`windows-topic-new-${section.id}`}>
-                <Form.Label className="visually-hidden">{section.placeholder}</Form.Label>
+                <Form.Label className={section.id === 'sources' ? undefined : 'visually-hidden'}>
+                  {section.id === 'sources' ? 'Title' : section.placeholder}
+                </Form.Label>
                 <Form.Control as="textarea" rows={2} placeholder={section.placeholder} value={drafts[section.id]}
                   disabled={saving} onChange={(event) => setDrafts((current) => ({ ...current, [section.id]: event.target.value }))} />
               </Form.Group>
+              {section.id === 'sources' && <ResourceInputs id="new-resource" fields={resourceDraft} onChange={setResourceDraft} disabled={saving} />}
               <Button type="submit" className="mt-2" disabled={saving}>Add</Button>
             </Form>
             {entries.filter((entry) => entry.section === section.id).length === 0 ? (
@@ -200,10 +248,16 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                       <Form onSubmit={(event) => {
                         event.preventDefault()
                         if (!editContent.trim()) { setError('Entry text cannot be empty.'); return }
-                        void updateEntry(entry, { content: editContent.trim() })
+                        const resource = section.id === 'sources' ? resourceValues(resourceEdit) : null
+                        if (resource?.error) { setError(resource.error); return }
+                        void updateEntry(entry, { content: editContent.trim(), ...resource?.values })
                       }}>
-                        <Form.Control as="textarea" rows={3} aria-label={`Edit ${section.label} entry`}
-                          value={editContent} disabled={saving} onChange={(event) => setEditContent(event.target.value)} />
+                        <Form.Group controlId={`edit-entry-${entry.id}`}>
+                          <Form.Label>{section.id === 'sources' ? 'Title' : 'Entry'}</Form.Label>
+                          <Form.Control as="textarea" rows={3} value={editContent} disabled={saving}
+                            onChange={(event) => setEditContent(event.target.value)} />
+                        </Form.Group>
+                        {section.id === 'sources' && <ResourceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit} onChange={setResourceEdit} disabled={saving} />}
                         <div className="d-flex gap-2 mt-2">
                           <Button type="submit" size="sm" disabled={saving}>Save</Button>
                           <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
@@ -211,11 +265,31 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                       </Form>
                     ) : (
                       <>
-                        <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{entry.content}</div>
-                        <div className="small text-secondary mt-1">Added {new Date(entry.created_at).toLocaleString()}</div>
+                        <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>
+                          {section.id === 'sources' ? <strong>{entry.content}</strong> : entry.content}
+                        </div>
+                        {entry.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: {entry.resource_comment}</div>}
+                        {entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
+                        {entry.resource_link && (
+                          <div className="text-break">Link: {resourceValues({ comment: '', relevance: '', link: entry.resource_link }).error
+                            ? entry.resource_link
+                            : <a href={entry.resource_link} target="_blank" rel="noopener noreferrer">{entry.resource_link}</a>}</div>
+                        )}
+                        <div className="small text-secondary mt-1">
+                          Added {new Date(entry.created_at).toLocaleString()}
+                          {section.id === 'sources' && <> · Last edited: {entry.last_edited_at ? new Date(entry.last_edited_at).toLocaleString() : 'Not recorded'}</>}
+                        </div>
                         <div className="d-flex flex-wrap gap-2 mt-2">
                           <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
-                            onClick={() => { setEditing(entry); setEditContent(entry.content) }}>Edit</Button>
+                            onClick={() => {
+                              setEditing(entry)
+                              setEditContent(entry.content)
+                              setResourceEdit({
+                                comment: entry.resource_comment ?? '',
+                                relevance: entry.resource_relevance?.toString() ?? '',
+                                link: entry.resource_link ?? '',
+                              })
+                            }}>Edit</Button>
                           <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
                             onClick={() => { setError(null); setPendingDelete(entry) }}>Delete</Button>
                           <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}

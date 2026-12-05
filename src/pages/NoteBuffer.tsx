@@ -17,9 +17,12 @@ interface BufferNote {
   content: string
   revision: string
   created_at: string
+  resource_comment: string | null
+  resource_relevance: number | null
+  resource_link: string | null
 }
 
-const columns = 'id, topic_id, content, revision, created_at'
+const columns = 'id, topic_id, content, revision, created_at, resource_comment, resource_relevance, resource_link'
 
 export default function NoteBuffer({ userId, topics, topicsAvailable, revision, workspaceDirty, workspaceBusy, onDirtyChange, onBusyChange, onSorted, onSuccess }: {
   userId: string
@@ -186,6 +189,9 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                         ) : (
                           <>
                             <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{note.content}</div>
+                            {note.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: {note.resource_comment}</div>}
+                            {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
+                            {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
                             <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}
                               {note.topic_id && <> · Original topic: {topics.find(({ topic }) => topic.id === note.topic_id)?.topic.name ?? note.topic_id}</>}
                             </div>
@@ -221,6 +227,9 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                                 onClick={() => void sortNote(note, destination.topicId, destination.section)}>Sort note</Button>
                             </div>
                             {workspaceDirty && <div className="small text-secondary mt-1">Save or discard topic changes before sorting.</div>}
+                            {destination.section === 'notepad' && (note.resource_comment || note.resource_relevance !== null || note.resource_link) && (
+                              <div className="small text-secondary mt-1">Resource details will be added to the notepad as text.</div>
+                            )}
                           </>
                         )}
                       </ListGroup.Item>

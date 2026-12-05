@@ -4,7 +4,8 @@
 
 Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205150000_note_keeping_buffer.sql` and
-`supabase/migrations/20261205160000_website_note_topics.sql` once in
+`supabase/migrations/20261205160000_website_note_topics.sql` and
+`supabase/migrations/20261205170000_topic_resources.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -24,6 +25,10 @@ including after a rename. Removing a Windows topic does not delete its website
 workspace; restoring the same ID makes it available again. Website workspaces
 are not synchronized into the Windows application. Successful saves, moves,
 deletions, and refreshes show a confirmation toast; errors remain visible.
+Resources have a title, optional comment, relevance (1–5), and HTTP(S) link.
+Added and last-edited times are shown; editing history for older entries is not
+available. Resource details stay with entries moved through the buffer and are
+added as text when moving them to a notepad.
 
 ## To-do list
 
