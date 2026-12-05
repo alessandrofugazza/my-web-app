@@ -16,6 +16,7 @@ import NoteBuffer from './NoteBuffer'
 import TopicClassification from './TopicClassification'
 import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
+import TopicStatusFields from './TopicStatusFields'
 import { combineNoteTopics } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
 import { matchesTopicFilters } from './classificationData'
@@ -120,6 +121,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [topicName, setTopicName] = useState('')
   const [newTopicCategory, setNewTopicCategory] = useState<string | null>(null)
   const [newTopicTags, setNewTopicTags] = useState<string[]>([])
+  const [newTopicRelevance, setNewTopicRelevance] = useState<number | null>(null)
+  const [newTopicOnHold, setNewTopicOnHold] = useState(false)
+  const [newTopicHoldComment, setNewTopicHoldComment] = useState('')
   const [newTopicLabelDraft, setNewTopicLabelDraft] = useState(false)
   const [newTopicLabelCreating, setNewTopicLabelCreating] = useState(false)
   const [topicSaving, setTopicSaving] = useState(false)
@@ -183,7 +187,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
 
   useEffect(() => {
     if (!dirty && !bufferDirty && !classificationDirty && !labelsDirty && !topicName
-      && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft) return
+      && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft
+      && newTopicRelevance === null && !newTopicOnHold && !newTopicHoldComment) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -205,7 +210,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft])
+  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
+    newTopicRelevance, newTopicOnHold, newTopicHoldComment])
 
   async function addWebsiteTopic(event: FormEvent) {
     event.preventDefault()
@@ -217,8 +223,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     setTopicSaving(true)
     setTopicSaveError(null)
-    const { data, error: saveError } = await supabase.rpc('website_create_classified_topic', {
+    const holdComment = newTopicHoldComment.trim() || null
+    const { data, error: saveError } = await supabase.rpc('website_create_topic_with_status', {
       p_name: name, p_category_id: newTopicCategory, p_tag_ids: newTopicTags,
+      p_relevance: newTopicRelevance, p_on_hold: newTopicOnHold, p_hold_comment: holdComment,
     })
     if (saveError) setTopicSaveError(`Could not add topic: ${saveError.message}`)
     else if (!isJsonObject(data) || typeof data.id !== 'string' || typeof data.name !== 'string') {
@@ -226,10 +234,15 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     else {
       const newTopic: WebsiteTopic = { id: data.id, name: data.name }
-      updateClassification(newTopic.id, { categoryId: newTopicCategory, tagIds: newTopicTags, relevance: null, onHold: false, holdComment: null })
+      updateClassification(newTopic.id, {
+        categoryId: newTopicCategory, tagIds: newTopicTags, relevance: newTopicRelevance, onHold: newTopicOnHold, holdComment,
+      })
       setTopicName('')
       setNewTopicCategory(null)
       setNewTopicTags([])
+      setNewTopicRelevance(null)
+      setNewTopicOnHold(false)
+      setNewTopicHoldComment('')
       try {
         setTopics(combineNoteTopics(
           topics.filter((item) => item.source === 'windows').map((item) => item.topic),
@@ -310,6 +323,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                       disabled={topicSaving || !!websiteError} onCategoryChange={setNewTopicCategory} onTagsChange={setNewTopicTags}
                       onDraftChange={setNewTopicLabelDraft} onCreatingChange={setNewTopicLabelCreating} />
                   )}
+                  <TopicStatusFields idPrefix="create-topic" relevance={newTopicRelevance} onHold={newTopicOnHold}
+                    holdComment={newTopicHoldComment} disabled={topicSaving || !!websiteError || labels.saving || newTopicLabelCreating}
+                    onRelevanceChange={setNewTopicRelevance} onHoldChange={setNewTopicOnHold} onCommentChange={setNewTopicHoldComment} />
                   {newTopicLabelDraft && <p className="form-text">Add or clear the new label before creating the topic.</p>}
                   {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
                   <Button type="submit" className="mt-3" disabled={topicSaving || !!websiteError || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating}>Add topic</Button>

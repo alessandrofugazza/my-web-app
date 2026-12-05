@@ -7,6 +7,7 @@ import Form from 'react-bootstrap/Form'
 import Spinner from 'react-bootstrap/Spinner'
 import { supabase } from '../supabase'
 import TopicLabelFields from './TopicLabelFields'
+import TopicStatusFields from './TopicStatusFields'
 import { classificationChanged, parseTopicClassification, topicStatusChanged } from './classificationData'
 import type { TopicClassification as Classification } from './classificationData'
 import type { useTopicLabels } from './useTopicLabels'
@@ -103,24 +104,9 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
                 <TopicLabelFields idPrefix="topic" labels={labels} categoryId={categoryId} tagIds={tagIds}
                   disabled={saving} onCategoryChange={setCategoryId} onTagsChange={setTagIds}
                   onDraftChange={setLabelDraftDirty} onCreatingChange={setCreating} />
-                <Form.Group controlId="topic-relevance" className="mt-3">
-                  <Form.Label>Relevance (optional)</Form.Label>
-                  <Form.Select value={relevance ?? ''} disabled={saving || labels.saving || creating}
-                    onChange={(event) => setRelevance(event.target.value ? Number(event.target.value) : null)}>
-                    <option value="">Not set</option>
-                    {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating}</option>)}
-                  </Form.Select>
-                </Form.Group>
-                <Form.Check id="topic-on-hold" type="switch" className="mt-3" label="On hold"
-                  checked={onHold} disabled={saving || labels.saving || creating}
-                  onChange={(event) => setOnHold(event.target.checked)} />
-                <Form.Group controlId="topic-hold-comment" className="mt-2">
-                  <Form.Label>Reason for hold (optional)</Form.Label>
-                  <Form.Control as="textarea" rows={2} maxLength={2000} value={holdComment}
-                    disabled={!onHold || saving || labels.saving || creating}
-                    onChange={(event) => setHoldComment(event.target.value)} />
-                  <Form.Text>When off, the comment is kept for later.</Form.Text>
-                </Form.Group>
+                <TopicStatusFields idPrefix="topic" relevance={relevance} onHold={onHold} holdComment={holdComment}
+                  disabled={saving || labels.saving || creating} onRelevanceChange={setRelevance}
+                  onHoldChange={setOnHold} onCommentChange={setHoldComment} />
                 <Button type="submit" className="mt-3" disabled={saving || labels.saving || creating || !assignmentDirty}>Save topic details</Button>
                 {dirty && <span className="text-secondary ms-2">Unsaved changes</span>}
                 <div className="form-text">New labels are saved when added; save topic details to assign them.</div>
