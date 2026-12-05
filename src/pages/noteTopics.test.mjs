@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combineNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
+import { combineNoteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
 
 test('combines topics alphabetically regardless of origin, case or priority', () => {
   const windows = [
@@ -29,4 +29,21 @@ test('renaming a website topic preserves IDs and restores alphabetical order', (
   ])
   assert.equal(renamed[0].topic, windows[0])
   assert.equal(topics[0].topic.name, 'Alpha')
+})
+
+test('filters Windows associations together with search, category and tag', () => {
+  const windows = [{ id: 'win', name: 'Shared topic', details: null, snapshot: null, activity: null }]
+  const website = [{ id: 'web:1', name: 'Shared topic' }, { id: 'web:2', name: 'Another topic' }]
+  const topics = combineNoteTopics(windows, website)
+  const classifications = new Map([
+    ['win', { categoryId: 'c', tagIds: ['t'], relevance: null, onHold: false, holdComment: null }],
+    ['web:1', { categoryId: 'c', tagIds: ['t'], relevance: null, onHold: false, holdComment: null }],
+  ])
+  const ids = (association, search = '', category = '', tag = '') =>
+    filterNoteTopics(topics, classifications, search, category, tag, association).map(({ topic }) => topic.id)
+  assert.deepEqual(ids('all'), ['web:2', 'web:1', 'win'])
+  assert.deepEqual(ids('windows', 'shared', 'c', 't'), ['win'])
+  assert.deepEqual(ids('website', 'shared', 'c', 't'), ['web:1'])
+  assert.deepEqual(ids('windows', 'shared', 'c', 'other'), [])
+  assert.deepEqual(ids('website', '', 'unassigned', 'unassigned'), ['web:2'])
 })

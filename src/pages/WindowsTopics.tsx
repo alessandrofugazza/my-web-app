@@ -23,9 +23,8 @@ import TopicStatusFields from './TopicStatusFields'
 import TopicSubtopics from './TopicSubtopics'
 import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
 import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
-import { combineNoteTopics, renameWebsiteTopic } from './noteTopics'
-import type { NoteTopic, WebsiteTopic } from './noteTopics'
-import { matchesTopicFilters } from './classificationData'
+import { combineNoteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics'
+import type { NoteTopic, WebsiteTopic, WindowsAssociationFilter } from './noteTopics'
 import type { TopicListClassification } from './classificationData'
 import { useTopicLabels } from './useTopicLabels'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
@@ -235,6 +234,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [tagFilter, setTagFilter] = useState('')
+  const [associationFilter, setAssociationFilter] = useState<WindowsAssociationFilter>('all')
   const [classifications, setClassifications] = useState<Map<string, TopicListClassification> | null>(null)
   const [classificationsError, setClassificationsError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -410,8 +410,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
 
   const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
   const classificationAvailable = classifications !== null && !labels.loading && !labels.loadError
-  const visibleTopics = topics.filter(({ topic }) => matchesTopicFilters(topic.name, classifications?.get(topic.id),
-    search, classificationAvailable ? categoryFilter : '', classificationAvailable ? tagFilter : ''))
+  const visibleTopics = error && associationFilter !== 'all' ? [] : filterNoteTopics(topics, classifications,
+    search, classificationAvailable ? categoryFilter : '', classificationAvailable ? tagFilter : '', associationFilter)
   const categoryNames = new Map(labels.categories.map(({ id, name }) => [id, name]))
   const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
@@ -544,13 +544,27 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     {labels.tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
                   </Form.Select>
                 </Form.Group>
+                <Form.Group controlId="topic-windows-association-filter" className="mb-3">
+                  <Form.Label>Filter by Windows association</Form.Label>
+                  <Form.Select value={associationFilter} disabled={!!error}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'all' || value === 'windows' || value === 'website') setAssociationFilter(value)
+                    }}>
+                    <option value="all">All topics</option>
+                    <option value="windows">With Windows association</option>
+                    <option value="website">Without Windows association</option>
+                  </Form.Select>
+                </Form.Group>
                 <Button type="button" variant="outline-secondary" className="mb-3"
-                  disabled={!search && !categoryFilter && !tagFilter}
-                  onClick={() => { setSearch(''); setCategoryFilter(''); setTagFilter('') }}>
+                  disabled={!search && !categoryFilter && !tagFilter && associationFilter === 'all'}
+                  onClick={() => { setSearch(''); setCategoryFilter(''); setTagFilter(''); setAssociationFilter('all') }}>
                   Clear filters
                 </Button>
                 {countsLoading && <div className="small text-secondary mb-2" role="status">Loading topic counts...</div>}
-                {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
+                {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{error && associationFilter !== 'all'
+                  ? 'Windows associations are unavailable. Refresh and try again.'
+                  : topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
                   <ListGroup>
                     {visibleTopics.map(({ topic, source }) => {
                       const classification = classifications?.get(topic.id)
