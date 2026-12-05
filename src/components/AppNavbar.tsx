@@ -25,6 +25,9 @@ function AppNavbar() {
             <Nav.Link as={NavLink} to="/todo">
               To-do
             </Nav.Link>
+            <Nav.Link as={NavLink} to="/windows-topics">
+              Windows Topics
+            </Nav.Link>
             <Nav.Link as={NavLink} to="/books">
               Books
             </Nav.Link>
