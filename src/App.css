@@ -83,6 +83,10 @@
   gap: 0.35rem;
 }
 
+.note-section-grid .note-section-button.note-section-has-notes {
+  border: 2px solid var(--bs-warning);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .todo-completing {
     animation: todo-completion-fade 1.2s ease forwards;

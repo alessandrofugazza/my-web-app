@@ -59,6 +59,7 @@ retained when the hold is turned off.
 Use the icon grid to switch between Note Keeping sections; Topics is shown first.
 Drafts and filters are retained when switching sections, and the grid indicates
 unsaved changes, load errors, and notes waiting to be sorted.
+The notes buffer tile is outlined when it contains notes to sort.
 The **Things to check out** section is separate from topics. Add
 entries with a title, a required category, and optional priority (1–5),
 details, and HTTP(S) link. Create, rename, and delete its own categories;

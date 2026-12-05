@@ -468,6 +468,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     buffer: bufferStatus.hasError,
     'check-out': !!checkOutLoadError,
   }
+  const bufferHasNotes = bufferStatus.count !== null && bufferStatus.count > 0
 
   return (
     <div className="my-4">
@@ -486,7 +487,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <h1 className="mb-4">Note Keeping</h1>
       <nav className="note-section-grid mb-4" aria-label="Note Keeping sections">
         {noteSections.map(({ id, label, icon }) => (
-          <Button key={id} type="button" className="note-section-button"
+          <Button key={id} type="button" className={`note-section-button${id === 'buffer' && bufferHasNotes ? ' note-section-has-notes' : ''}`}
             variant={activeSection === id ? 'primary' : 'outline-secondary'}
             aria-pressed={activeSection === id} aria-controls={`note-section-${id}`}
             onClick={() => setActiveSection(id)}>
@@ -495,7 +496,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
               <path d={icon} />
             </svg>
             <span>{label}</span>
-            {id === 'buffer' && bufferStatus.count !== null && bufferStatus.count > 0 && (
+            {id === 'buffer' && bufferHasNotes && (
               <span className="small">{bufferStatus.count} {bufferStatus.count === 1 ? 'note' : 'notes'} to sort</span>
             )}
             {sectionDirty[id] && <span className="small">Unsaved changes</span>}
