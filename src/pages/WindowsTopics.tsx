@@ -4,6 +4,7 @@ import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
 import Col from 'react-bootstrap/Col'
+import Collapse from 'react-bootstrap/Collapse'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Row from 'react-bootstrap/Row'
@@ -217,6 +218,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
+  const [addTopicOpen, setAddTopicOpen] = useState(false)
   const [topicName, setTopicName] = useState('')
   const [newTopicCategory, setNewTopicCategory] = useState<string | null>(null)
   const [newTopicTags, setNewTopicTags] = useState<string[]>([])
@@ -450,6 +452,14 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             <Card className="shadow-sm border-secondary">
               <Card.Header><h2 className="h5 mb-0">Topics</h2></Card.Header>
               <Card.Body>
+                <Button type="button" variant="outline-primary" className="mb-3"
+                  aria-expanded={addTopicOpen} aria-controls="add-website-topic"
+                  disabled={topicSaving || newTopicLabelCreating}
+                  onClick={() => setAddTopicOpen((open) => !open)}>
+                  {addTopicOpen ? 'Hide add topic' : 'Add website topic'}
+                </Button>
+                <Collapse in={addTopicOpen}>
+                <div id="add-website-topic">
                 <Form onSubmit={(event) => void addWebsiteTopic(event)} className="mb-3">
                   <Form.Group controlId="website-topic-name" className="mb-2">
                     <Form.Label>New website topic</Form.Label>
@@ -468,6 +478,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
                   <Button type="submit" className="mt-3" disabled={topicSaving || nameBusy || !!websiteError || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating}>Add topic</Button>
                 </Form>
+                </div>
+                </Collapse>
                 {appState !== null && appState !== undefined && (
                   <details className="mb-3">
                     <summary>Windows app state (read-only)</summary>

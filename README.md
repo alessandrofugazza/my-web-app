@@ -26,6 +26,8 @@ Windows app and sync to update them here. Website topics can also be deleted
 after reviewing their saved contents; their workspace and topic details are
 permanently deleted. Shared-buffer notes are kept and detached from the deleted
 topic. Windows topics must be deleted in the Windows app and synced.
+The website topic creation form is collapsed by default; expand it using
+Add website topic.
 Topics are listed alphabetically, regardless of Windows app priority.
 Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
