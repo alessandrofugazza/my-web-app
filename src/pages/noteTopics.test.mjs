@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combineNoteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
+import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
 
 test('combines topics alphabetically regardless of origin, case or priority', () => {
   const windows = [
@@ -46,4 +46,19 @@ test('filters Windows associations together with search, category and tag', () =
   assert.deepEqual(ids('website', 'shared', 'c', 't'), ['web:1'])
   assert.deepEqual(ids('windows', 'shared', 'c', 'other'), [])
   assert.deepEqual(ids('website', '', 'unassigned', 'unassigned'), ['web:2'])
+})
+
+test('counts only non-Windows topics without a saved relevance rating', () => {
+  const topics = combineNoteTopics(
+    [{ id: 'win', name: 'Windows', details: null, snapshot: null, activity: null }],
+    [{ id: 'missing', name: 'Missing classification' }, { id: 'unrated', name: 'Unrated' }, { id: 'rated', name: 'Rated' }],
+  )
+  const classification = (relevance) => ({ categoryId: null, tagIds: [], relevance, onHold: false, holdComment: null })
+  const classifications = new Map([
+    ['win', classification(null)], ['unrated', classification(null)], ['rated', classification(3)],
+  ])
+  assert.equal(countUnratedWebsiteTopics(topics, classifications), 2)
+  classifications.set('missing', classification(5))
+  classifications.set('unrated', classification(1))
+  assert.equal(countUnratedWebsiteTopics(topics, classifications), 0)
 })

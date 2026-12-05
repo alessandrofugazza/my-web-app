@@ -48,6 +48,8 @@ The topic list shows saved categories and tags and can be filtered by category,
 tag, name, and Windows association together, including topics without a category
 or tags. Windows association is based on the last synced snapshot.
 Clear filters resets all of these filters together.
+Above the list, a warning counts all topics without a Windows association that
+have no saved relevance rating, regardless of the active filters.
 Topic previews show icons and counts for subtopics, Learn, and resources; the
 notepad icon shows 1 when it contains text and 0 when it is empty.
 Each topic can also have a relevance from 1 to 5 and an on-hold status with an

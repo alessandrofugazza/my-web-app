@@ -20,6 +20,11 @@ export function filterNoteTopics(topics: NoteTopic[], classifications: ReadonlyM
     && matchesTopicFilters(topic.name, classifications?.get(topic.id), search, category, tag))
 }
 
+export function countUnratedWebsiteTopics(topics: NoteTopic[], classifications: ReadonlyMap<string, TopicListClassification>): number {
+  return topics.filter(({ topic, source }) =>
+    source === 'website' && (classifications.get(topic.id)?.relevance ?? null) === null).length
+}
+
 export function combineNoteTopics(windows: WindowsTopic[], website: WebsiteTopic[]): NoteTopic[] {
   const windowsIds = new Set(windows.map((topic) => topic.id))
   if (website.some((topic) => windowsIds.has(topic.id))) {

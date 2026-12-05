@@ -24,7 +24,7 @@ import TopicSubtopics from './TopicSubtopics'
 import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
 import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
-import { combineNoteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics'
+import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics'
 import type { NoteTopic, WebsiteTopic, WindowsAssociationFilter } from './noteTopics'
 import type { TopicListClassification } from './classificationData'
 import { useTopicLabels } from './useTopicLabels'
@@ -432,6 +432,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const categoryNames = new Map(labels.categories.map(({ id, name }) => [id, name]))
   const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
+  const unratedWebsiteCount = !loading && !error && !websiteError && !classificationsError && classifications
+    ? countUnratedWebsiteTopics(topics, classifications) : null
   const countsLoading = countsResult?.key !== `${revision}:${countsRevision}`
   const counts = countsLoading ? null : countsResult?.counts
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
@@ -628,6 +630,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   Clear filters
                 </Button>
                 {countsLoading && <div className="small text-secondary mb-2" role="status">Loading topic counts...</div>}
+                {unratedWebsiteCount !== null && unratedWebsiteCount > 0 && (
+                  <div className="alert alert-warning py-2 small" role="status">
+                    {unratedWebsiteCount} {unratedWebsiteCount === 1 ? 'topic without a Windows association has' : 'topics without a Windows association have'} no relevance rating (across all topics).
+                  </div>
+                )}
                 {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{error && associationFilter !== 'all'
                   ? 'Windows associations are unavailable. Refresh and try again.'
                   : topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
