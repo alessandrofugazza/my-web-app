@@ -1,4 +1,5 @@
 import Form from 'react-bootstrap/Form'
+import CommentInput from '../components/CommentInput'
 
 export default function TopicStatusFields({ idPrefix, relevance, onHold, holdComment, disabled, onRelevanceChange, onHoldChange, onCommentChange }: {
   idPrefix: string
@@ -24,8 +25,8 @@ export default function TopicStatusFields({ idPrefix, relevance, onHold, holdCom
         checked={onHold} disabled={disabled} onChange={(event) => onHoldChange(event.target.checked)} />
       <Form.Group controlId={`${idPrefix}-hold-comment`} className="mt-2">
         <Form.Label>Reason for hold (optional)</Form.Label>
-        <Form.Control as="textarea" rows={2} maxLength={2000} value={holdComment}
-          disabled={!onHold || disabled} onChange={(event) => onCommentChange(event.target.value)} />
+        <CommentInput maxLength={2000} value={holdComment}
+          disabled={!onHold || disabled} onChange={onCommentChange} />
         <Form.Text>When off, the comment is kept for later.</Form.Text>
       </Form.Group>
     </>

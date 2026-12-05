@@ -7,6 +7,8 @@ import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
+import CommentInput from '../components/CommentInput'
+import CommentText from '../components/CommentText'
 import { supabase } from '../supabase'
 import { emptyResourceFields, resourceValues, topicCheckOutValues } from './resourceFields'
 import type { ResourceFields } from './resourceFields'
@@ -45,8 +47,8 @@ function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }
     <>
       <Form.Group controlId={`${id}-comment`} className="mt-2">
         <Form.Label>Comment (optional)</Form.Label>
-        <Form.Control as="textarea" rows={2} value={fields.comment} disabled={disabled} maxLength={showRelevance ? undefined : 2000}
-          onChange={(event) => onChange({ ...fields, comment: event.target.value })} />
+        <CommentInput value={fields.comment} disabled={disabled} maxLength={showRelevance ? undefined : 2000}
+          onChange={(comment) => onChange({ ...fields, comment })} />
       </Form.Group>
       {showRelevance && <Form.Group controlId={`${id}-relevance`} className="mt-2">
         <Form.Label>Relevance (optional)</Form.Label>
@@ -243,9 +245,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                 <Form.Label className={section.id === 'learn' ? 'visually-hidden' : undefined}>
                   {section.id === 'learn' ? section.placeholder : 'Title'}
                 </Form.Label>
-                <Form.Control as="textarea" rows={2} placeholder={section.placeholder} value={drafts[section.id]}
+                <CommentInput rows={2} placeholder={section.placeholder} value={drafts[section.id]}
                   maxLength={section.id === 'check_out' ? 200 : undefined} disabled={saving}
-                  onChange={(event) => setDrafts((current) => ({ ...current, [section.id]: event.target.value }))} />
+                  onChange={(value) => setDrafts((current) => ({ ...current, [section.id]: value }))} />
               </Form.Group>
               {section.id === 'sources' && <ResourceInputs id="new-resource" fields={resourceDraft} onChange={setResourceDraft} disabled={saving} />}
               {section.id === 'check_out' && <ResourceInputs id="new-topic-check-out" fields={checkOutDraft} onChange={setCheckOutDraft} disabled={saving} showRelevance={false} />}
@@ -268,8 +270,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                       }}>
                         <Form.Group controlId={`edit-entry-${entry.id}`}>
                           <Form.Label>{section.id === 'learn' ? 'Entry' : 'Title'}</Form.Label>
-                          <Form.Control as="textarea" rows={3} value={editContent} disabled={saving} maxLength={section.id === 'check_out' ? 200 : undefined}
-                            onChange={(event) => setEditContent(event.target.value)} />
+                          <CommentInput rows={3} value={editContent} disabled={saving} maxLength={section.id === 'check_out' ? 200 : undefined}
+                            onChange={setEditContent} />
                         </Form.Group>
                         {section.id === 'sources' && <ResourceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit} onChange={setResourceEdit} disabled={saving} />}
                         {section.id === 'check_out' && <ResourceInputs id={`edit-topic-check-out-${entry.id}`} fields={resourceEdit} onChange={setResourceEdit} disabled={saving} showRelevance={false} />}
@@ -281,9 +283,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                     ) : (
                       <>
                         <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>
-                          {section.id !== 'learn' ? <strong>{entry.content}</strong> : entry.content}
+                          {section.id !== 'learn' ? <strong><CommentText text={entry.content} /></strong> : <CommentText text={entry.content} />}
                         </div>
-                        {entry.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: {entry.resource_comment}</div>}
+                        {entry.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={entry.resource_comment} /></div>}
                         {entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
                         {entry.resource_link && (
                           <div className="text-break">Link: {resourceValues({ comment: '', relevance: '', link: entry.resource_link }).error
@@ -325,8 +327,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
           <Form onSubmit={(event) => void saveNotepad(event)}>
             <Form.Group controlId="windows-topic-notepad">
               <Form.Label className="visually-hidden">General notepad</Form.Label>
-              <Form.Control as="textarea" rows={8} value={notepad} disabled={saving}
-                onChange={(event) => setNotepad(event.target.value)} />
+              <CommentInput rows={8} value={notepad} disabled={saving} onChange={setNotepad} />
             </Form.Group>
             <Button className="mt-2" type="submit" disabled={saving || !notepadDirty}>Save notepad</Button>
             {notepadDirty && <span className="text-secondary ms-2">Unsaved changes</span>}

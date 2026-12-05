@@ -58,6 +58,9 @@ things to check out; the
 notepad icon shows 1 when it contains text and 0 when it is empty.
 The selected topic's icon buttons jump to its subsections. For a Windows topic,
 the information icon opens its ID and read-only Windows data.
+Comments support pasted web links, including linked text copied from a web page.
+Copied links are stored as `[label](https://...)`; plain HTTP(S) URLs also become
+clickable. Link previews are available while editing, and links open in a new tab.
 Each topic can also have a relevance from 1 to 5 and an on-hold status with an
 optional reason, including when creating a website topic. The reason is retained
 when the hold is turned off.

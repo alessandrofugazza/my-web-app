@@ -7,6 +7,8 @@ import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
+import CommentInput from '../components/CommentInput'
+import CommentText from '../components/CommentText'
 import { supabase } from '../supabase'
 
 interface Subtopic {
@@ -61,16 +63,16 @@ function SubtopicFields({ id, fields, disabled, onChange }: {
       </Form.Group>
       <Form.Group controlId={`${id}-comment`} className="mt-2">
         <Form.Label>Comment (optional)</Form.Label>
-        <Form.Control as="textarea" rows={2} maxLength={2000} value={fields.comment} disabled={disabled}
-          onChange={(event) => onChange({ ...fields, comment: event.target.value })} />
+        <CommentInput maxLength={2000} value={fields.comment} disabled={disabled}
+          onChange={(comment) => onChange({ ...fields, comment })} />
       </Form.Group>
       <Form.Check id={`${id}-hold`} type="switch" className="mt-2" label="On hold"
         checked={fields.onHold} disabled={disabled}
         onChange={(event) => onChange({ ...fields, onHold: event.target.checked })} />
       <Form.Group controlId={`${id}-hold-comment`} className="mt-2">
         <Form.Label>Reason for hold (optional)</Form.Label>
-        <Form.Control as="textarea" rows={2} maxLength={2000} value={fields.holdComment} disabled={disabled || !fields.onHold}
-          onChange={(event) => onChange({ ...fields, holdComment: event.target.value })} />
+        <CommentInput maxLength={2000} value={fields.holdComment} disabled={disabled || !fields.onHold}
+          onChange={(holdComment) => onChange({ ...fields, holdComment })} />
         <Form.Text>When off, the comment is kept for later.</Form.Text>
       </Form.Group>
     </>
@@ -200,9 +202,9 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
                         <>
                           <strong className="text-break">{entry.title}</strong>
                           {entry.priority !== null && <div>Priority: {entry.priority}/5</div>}
-                          {entry.comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Comment: {entry.comment}</div>}
+                          {entry.comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={entry.comment} /></div>}
                           {entry.on_hold && <div>On hold</div>}
-                          {entry.on_hold && entry.hold_comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Hold reason: {entry.hold_comment}</div>}
+                          {entry.on_hold && entry.hold_comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Hold reason: <CommentText text={entry.hold_comment} /></div>}
                           <div className="d-flex gap-2 mt-2">
                             <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
                               onClick={() => { setEditing(entry); setEdit(entryFields(entry)); setError(null) }}>Edit</Button>

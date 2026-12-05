@@ -7,6 +7,8 @@ import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
+import CommentInput from '../components/CommentInput'
+import CommentText from '../components/CommentText'
 import { supabase } from '../supabase'
 import type { NoteTopic } from './noteTopics'
 
@@ -161,8 +163,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
               <Form onSubmit={(event) => void addNote(event)} className="mb-3">
                 <Form.Group controlId="buffer-new-note">
                   <Form.Label>Capture a note to sort later</Form.Label>
-                  <Form.Control as="textarea" rows={2} value={draft} disabled={saving}
-                    onChange={(event) => setDraft(event.target.value)} />
+                  <CommentInput value={draft} disabled={saving} onChange={setDraft} />
                 </Form.Group>
                 <Button className="mt-2" type="submit" disabled={saving}>Add note</Button>
               </Form>
@@ -174,8 +175,8 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                       <ListGroup.Item key={note.id}>
                         {editing?.id === note.id ? (
                           <Form onSubmit={(event) => void saveEdit(event)}>
-                            <Form.Control as="textarea" rows={3} aria-label="Edit buffer note" value={editText}
-                              disabled={saving} onChange={(event) => setEditText(event.target.value)} />
+                            <CommentInput rows={3} aria-label="Edit buffer note" value={editText}
+                              disabled={saving} onChange={setEditText} />
                             <div className="d-flex gap-2 mt-2">
                               <Button type="submit" size="sm" disabled={saving}>Save</Button>
                               <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
@@ -183,8 +184,8 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                           </Form>
                         ) : (
                           <>
-                            <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{note.content}</div>
-                            {note.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: {note.resource_comment}</div>}
+                            <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}><CommentText text={note.content} /></div>
+                            {note.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={note.resource_comment} /></div>}
                             {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
                             {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
                             <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}
