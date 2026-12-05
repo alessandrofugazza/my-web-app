@@ -210,7 +210,12 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                                   {destination.topicId && !topics.some(({ topic }) => topic.id === destination.topicId) && (
                                     <option value={destination.topicId}>Unavailable: {destination.topicId}</option>
                                   )}
-                                  {topics.map(({ topic, source }) => <option key={topic.id} value={topic.id}>{topic.name} ({source === 'website' ? 'Website' : 'Windows'})</option>)}
+                                  {topics.map(({ topic, source }) => (
+                                    <option key={topic.id} value={topic.id}
+                                      aria-label={source === 'windows' ? `${topic.name} (in the last synced Windows snapshot)` : topic.name}>
+                                      {source === 'windows' ? '🖥️ ' : ''}{topic.name}
+                                    </option>
+                                  ))}
                                 </Form.Select>
                               </Form.Group>
                               <Form.Group controlId={`buffer-section-${note.id}`}>

@@ -32,20 +32,37 @@ import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
 
-function TopicDetails({ topic, disabled, deleteDisabled, onDelete }: {
+function WindowsSnapshotIcon() {
+  return (
+    <span className="d-inline-flex align-items-center" role="img"
+      aria-label="In the last synced Windows snapshot" title="In the last synced Windows snapshot">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="13" rx="1" />
+        <path d="M8 21h8M12 17v4" />
+      </svg>
+    </span>
+  )
+}
+
+function TopicDetails({ topic, disabled, deleteDisabled, onDelete, onDetach }: {
   topic: WindowsTopic
   disabled: boolean
   deleteDisabled: boolean
   onDelete: () => void
+  onDetach: () => void
 }) {
   const { cover, ...otherDetails } = topic.details ?? {}
   return (
     <Card className="shadow-sm border-secondary mb-3">
-      <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
+      <Card.Header><h2 className="h5 mb-0">{topic.name} <WindowsSnapshotIcon /></h2></Card.Header>
       <Card.Body>
         <p className="mb-2">Topic ID: {topic.id}</p>
-        <p className="text-secondary">Rename Windows topics in the Windows app and sync.</p>
-        <Button size="sm" variant="outline-danger" disabled={disabled || deleteDisabled} onClick={onDelete}>Delete topic</Button>
+        <p className="text-secondary">Rename this topic in the Windows app and sync.</p>
+        <div className="d-flex flex-wrap gap-2">
+          <Button size="sm" variant="outline-secondary" disabled={disabled || deleteDisabled} onClick={onDetach}>Remove Windows association</Button>
+          <Button size="sm" variant="outline-danger" disabled={disabled || deleteDisabled} onClick={onDelete}>Delete topic</Button>
+        </div>
         {deleteDisabled && <p className="form-text mb-0">Save or discard unsaved changes before deleting the topic.</p>}
         {typeof topic.snapshot?.incomplete === 'boolean' && (
           <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
@@ -120,7 +137,6 @@ function WebsiteTopicDetails({ topic, userId, disabled, deleteDisabled, onDelete
     <Card className="shadow-sm border-secondary mb-3">
       <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
       <Card.Body>
-        <p>Website topic</p>
         {error && <Alert variant="danger">{error}</Alert>}
         {editing ? (
           <Form onSubmit={(event) => void save(event)}>
@@ -247,7 +263,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [classificationBusy, setClassificationBusy] = useState(false)
   const [nameBusy, setNameBusy] = useState(false)
   const [subtopicsBusy, setSubtopicsBusy] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteMode, setDeleteMode] = useState<'delete' | 'detach' | null>(null)
+  const deleteOpen = deleteMode !== null
   const [bufferRevision, setBufferRevision] = useState(0)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [countsRevision, setCountsRevision] = useState(0)
@@ -378,7 +395,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           topics.filter((item) => item.source === 'windows').map((item) => item.topic),
           [...topics.filter((item) => item.source === 'website').map((item) => item.topic), newTopic],
         ))
-        notifySuccess('Website topic added.')
+        notifySuccess('Topic added.')
       } catch (combineError) {
         setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
         setTopics([])
@@ -410,7 +427,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       return next
     })
     setSelectedId(null)
-    setDeleteOpen(false)
+    setDeleteMode(null)
     if (source === 'windows') {
       setAppState(null)
       setRevision((current) => current + 1)
@@ -450,7 +467,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           if (canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSubtopicsDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
-      <p className="text-secondary">Add website topics or use Windows topics. Windows app data is shown here; all workspaces are saved separately.</p>
+      <p className="text-secondary">The computer icon marks topics in the last synced Windows app data, which may be out of date. Workspaces are saved separately.</p>
       {loading ? (
         <Spinner animation="border" role="status"><span className="visually-hidden">Loading topics...</span></Spinner>
       ) : (
@@ -468,15 +485,16 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   aria-expanded={addTopicOpen} aria-controls="add-website-topic"
                   disabled={topicSaving || newTopicLabelCreating}
                   onClick={() => setAddTopicOpen((open) => !open)}>
-                  {addTopicOpen ? 'Hide add topic' : 'Add website topic'}
+                  {addTopicOpen ? 'Hide add topic' : 'Add topic'}
                 </Button>
                 <Collapse in={addTopicOpen}>
                 <div id="add-website-topic">
                 <Form onSubmit={(event) => void addWebsiteTopic(event)} className="mb-3">
                   <Form.Group controlId="website-topic-name" className="mb-2">
-                    <Form.Label>New website topic</Form.Label>
+                    <Form.Label>New topic</Form.Label>
                     <Form.Control value={topicName} maxLength={200} disabled={topicSaving || !!websiteError}
                       onChange={(event) => setTopicName(event.target.value)} required />
+                    <Form.Text>Topics created here are not added to the Windows app.</Form.Text>
                   </Form.Group>
                   {labels.loading ? <p className="text-secondary">Loading categories and tags...</p> : !labels.loadError && (
                     <TopicLabelFields idPrefix="create-topic" labels={labels} categoryId={newTopicCategory} tagIds={newTopicTags}
@@ -541,7 +559,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                           onClick={() => {
                             if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSubtopicsDirty(false); setSelectedId(topic.id) }
                           }}>
-                          <div>{topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span></div>
+                          <div>{topic.name} {source === 'windows' && <WindowsSnapshotIcon />}</div>
                           {counts && <TopicCountIcons counts={counts.get(topic.id) ?? emptyTopicWorkspaceCounts} />}
                           {classificationAvailable && classification && (
                             <>
@@ -572,11 +590,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic}
                   disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
                   deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
-                  onDelete={() => setDeleteOpen(true)} /> : (
+                  onDelete={() => setDeleteMode('delete')} onDetach={() => setDeleteMode('detach')} /> : (
                   <WebsiteTopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic} userId={userId}
                     disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
                     deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
-                    onDelete={() => setDeleteOpen(true)}
+                    onDelete={() => setDeleteMode('delete')}
                     onDirtyChange={setNameDirty} onBusyChange={setNameBusy} onRenamed={onTopicRenamed} />
                 )}
                 <fieldset disabled={bufferBusy || busy || subtopicsBusy || deleteOpen}>
@@ -593,8 +611,16 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} onCountsChange={refreshCounts} />
                 </fieldset>
                 {deleteOpen && (
-                  <TopicDeleteModal topicId={selectedTopic.topic.id} source={selectedTopic.source} onCancel={() => setDeleteOpen(false)}
-                    onDeleted={() => onTopicDeleted(selectedTopic.topic.id, selectedTopic.source)} />
+                  <TopicDeleteModal topicId={selectedTopic.topic.id} source={selectedTopic.source} detach={deleteMode === 'detach'}
+                    onCancel={() => setDeleteMode(null)}
+                    onDeleted={() => {
+                      if (deleteMode === 'detach') {
+                        setDeleteMode(null)
+                        setAppState(null)
+                        setRevision((current) => current + 1)
+                        notifySuccess('Windows association removed. Website workspace kept.')
+                      } else onTopicDeleted(selectedTopic.topic.id, selectedTopic.source)
+                    }} />
                 )}
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}

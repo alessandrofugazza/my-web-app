@@ -14,11 +14,14 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205230000_topic_subtopics.sql` and
 `supabase/migrations/20261206000000_delete_website_note_topics.sql` and
 `supabase/migrations/20261206010000_topic_workspace_counts.sql` and
-`supabase/migrations/20261206020000_windows_topic_deletion.sql` once in
+`supabase/migrations/20261206020000_windows_topic_deletion.sql` and
+`supabase/migrations/20261206030000_windows_topic_detachment.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
-and sync the Windows app first. Windows Topics displays the cloud snapshot,
+and sync the Windows app first. Topics found in the last synced Windows snapshot
+are marked with a computer icon; this does not guarantee they still exist in
+the app if the snapshot is stale. Note Keeping displays the cloud snapshot,
 including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
@@ -32,7 +35,7 @@ data before saving. Confirming the load permanently removes the topic and its
 local notes, saved tabs, and history, including unsynced changes. Active topics
 must be finished first, and at least one Windows topic must remain.
 The website topic creation form is collapsed by default; expand it using
-Add website topic.
+Add topic.
 Topics are listed alphabetically, regardless of Windows app priority.
 Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
@@ -57,8 +60,15 @@ note to its Learn section, Resources, or general notepad. Existing
 topic buffer notes retain their original topic as a suggested destination.
 Move Learn or Resources entries back to the shared buffer. Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
-including after a rename. Removing a Windows topic in the Windows app does not
-delete its website workspace; deleting it on the website does. Website workspaces
+including after a rename. After a Windows topic is removed in the updated
+Windows app and saved to the cloud, it remains on the website without the
+Windows icon, and its website workspace is preserved. The removal is offered
+for loading on other updated Windows computers. Deletions made before the app
+was updated cannot be inferred automatically; use **Remove Windows association**
+on a topic to repair its stale snapshot while keeping its website workspace.
+This also removes its cloud Windows data and prompts other updated computers
+to remove their local copies. Deleting the topic on the website also deletes
+its workspace. Website workspaces
 are not synchronized into the Windows application. Successful saves, moves,
 deletions, and refreshes show a confirmation toast; errors remain visible.
 Resources have a title, optional comment, relevance (1–5), and HTTP(S) link.

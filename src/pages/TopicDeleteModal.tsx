@@ -7,9 +7,10 @@ import { supabase } from '../supabase'
 import { parseTopicDeletionSummary } from './topicDeletion'
 import type { TopicDeletionSummary } from './topicDeletion'
 
-export default function TopicDeleteModal({ topicId, source, onCancel, onDeleted }: {
+export default function TopicDeleteModal({ topicId, source, detach, onCancel, onDeleted }: {
   topicId: string
   source: 'windows' | 'website'
+  detach: boolean
   onCancel: () => void
   onDeleted: () => void
 }) {
@@ -37,11 +38,13 @@ export default function TopicDeleteModal({ topicId, source, onCancel, onDeleted 
     if (!summary || deleting) return
     setDeleting(true)
     setError(null)
-    const { error } = await supabase.rpc(source === 'windows' ? 'website_delete_windows_topic' : 'website_delete_note_topic', {
+    const operation = detach ? 'website_detach_windows_topic'
+      : source === 'windows' ? 'website_delete_windows_topic' : 'website_delete_note_topic'
+    const { error } = await supabase.rpc(operation, {
       p_topic_id: topicId, p_fingerprint: summary.fingerprint,
     })
     if (error) {
-      setError(`Could not delete topic: ${error.message}`)
+      setError(`Could not ${detach ? 'remove the Windows association' : 'delete topic'}: ${error.message}`)
       setSummary(null)
       setDeleting(false)
     } else onDeleted()
@@ -50,13 +53,23 @@ export default function TopicDeleteModal({ topicId, source, onCancel, onDeleted 
   const otherSections = summary && Object.entries(summary.sections).filter(([section]) => section !== 'learn' && section !== 'sources')
   return (
     <Modal show onHide={() => { if (!deleting) onCancel() }} aria-labelledby="delete-topic-title" centered>
-      <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">Delete {source === 'windows' ? 'Windows' : 'website'} topic</Modal.Title></Modal.Header>
+      <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">{detach ? 'Remove Windows association' : 'Delete topic'}</Modal.Title></Modal.Header>
       <Modal.Body>
         {!summary && !error && <Spinner animation="border" role="status"><span className="visually-hidden">Checking topic contents...</span></Spinner>}
         {summary && (
           <>
-            <p className="text-break">Permanently delete <strong>{summary.name}</strong> and its saved contents?</p>
-            {source === 'windows' && <p>This also deletes its Windows notes, saved tabs, and study history. Update the Windows app on every computer, then load cloud data before saving.</p>}
+            {detach ? (
+              <>
+                <p className="text-break">Remove the Windows association for <strong>{summary.name}</strong>?</p>
+                <p>The website topic and its workspace will be kept. Windows notes, saved tabs and study history in the cloud will be deleted. Other updated Windows apps will ask to remove their local copies when loading cloud data.</p>
+                <p>Only continue if this topic should no longer exist in the Windows app.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-break">Permanently delete <strong>{summary.name}</strong> and its saved contents?</p>
+                {source === 'windows' && <p>This also deletes its Windows notes, saved tabs, and study history. Update the Windows app on every computer, then load cloud data before saving.</p>}
+              </>
+            )}
             <ul>
               <li>Subtopics to learn: {summary.subtopics}</li>
               <li>Learn: {summary.sections.learn ?? 0}</li>
@@ -67,14 +80,16 @@ export default function TopicDeleteModal({ topicId, source, onCancel, onDeleted 
               <li>Tags: {summary.tags}</li>
               <li>Relevance or hold details: {summary.status ? 'Set' : 'None'}</li>
             </ul>
-            <p className="mb-0">This cannot be undone. {summary.buffer} associated {summary.buffer === 1 ? 'note' : 'notes'} in the shared buffer will be kept.</p>
+            <p className="mb-0">{detach ? 'The website contents listed above will be kept.' : 'This cannot be undone.'} {summary.buffer} associated {summary.buffer === 1 ? 'note' : 'notes'} in the shared buffer will be kept.</p>
           </>
         )}
         {error && <Alert variant="danger" className="mt-3 mb-0" role="alert">{error} Close and try again.</Alert>}
       </Modal.Body>
       <Modal.Footer>
         <Button variant="outline-secondary" disabled={deleting} onClick={onCancel} autoFocus>Cancel</Button>
-        <Button variant="danger" disabled={!summary || deleting} onClick={() => void remove()}>{deleting ? 'Deleting...' : 'Delete topic'}</Button>
+        <Button variant="danger" disabled={!summary || deleting} onClick={() => void remove()}>
+          {deleting ? (detach ? 'Removing...' : 'Deleting...') : (detach ? 'Remove Windows association' : 'Delete topic')}
+        </Button>
       </Modal.Footer>
     </Modal>
   )
