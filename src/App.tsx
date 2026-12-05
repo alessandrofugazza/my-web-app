@@ -9,7 +9,6 @@ import { AuthProvider } from './AuthContext'
 import Home from './pages/Home'
 import BackgroundMusic from './pages/BackgroundMusic'
 import Progress from './pages/Progress'
-import Topics from './pages/Topics'
 import Books from './pages/Books'
 import Warehouse from './pages/Warehouse'
 import SmokingRecovery from './pages/SmokingRecovery'
@@ -37,14 +36,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Progress />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/topics"
-              element={
-                <ProtectedRoute>
-                  <Topics />
                 </ProtectedRoute>
               }
             />
