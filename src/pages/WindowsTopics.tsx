@@ -86,14 +86,16 @@ async function loadClassificationRows<T>(userId: string, table: string, columns:
 
 async function loadTopicClassifications(userId: string) {
   const [categories, tags] = await Promise.all([
-    loadClassificationRows<{ topic_id: string; category_id: string | null }>(
-      userId, 'note_topic_classifications', 'topic_id, category_id', ['topic_id']),
+    loadClassificationRows<{ topic_id: string; category_id: string | null; relevance: number | null; on_hold: boolean; hold_comment: string | null }>(
+      userId, 'note_topic_classifications', 'topic_id, category_id, relevance, on_hold, hold_comment', ['topic_id']),
     loadClassificationRows<{ topic_id: string; tag_id: string }>(
       userId, 'note_topic_tag_assignments', 'topic_id, tag_id', ['topic_id', 'tag_id']),
   ])
   if (!categories.rows || !tags.rows) return { classifications: null, error: categories.error ?? tags.error }
   const classifications = new Map<string, TopicListClassification>()
-  for (const row of categories.rows) classifications.set(row.topic_id, { categoryId: row.category_id, tagIds: [] })
+  for (const row of categories.rows) classifications.set(row.topic_id, {
+    categoryId: row.category_id, tagIds: [], relevance: row.relevance, onHold: row.on_hold, holdComment: row.hold_comment,
+  })
   for (const row of tags.rows) {
     const classification = classifications.get(row.topic_id)
     if (!classification) return { classifications: null, error: 'Classifications changed while loading. Refresh and try again.' }
@@ -224,7 +226,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     else {
       const newTopic: WebsiteTopic = { id: data.id, name: data.name }
-      updateClassification(newTopic.id, { categoryId: newTopicCategory, tagIds: newTopicTags })
+      updateClassification(newTopic.id, { categoryId: newTopicCategory, tagIds: newTopicTags, relevance: null, onHold: false, holdComment: null })
       setTopicName('')
       setNewTopicCategory(null)
       setNewTopicTags([])
@@ -291,7 +293,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         <>
         {error && <Alert variant="danger">{error}</Alert>}
         {websiteError && <Alert variant="danger">{websiteError}</Alert>}
-        {classificationsError && <Alert variant="danger">Could not load topic categories and tags: {classificationsError} Refresh from database to try again.</Alert>}
+        {classificationsError && <Alert variant="danger">Could not load topic details: {classificationsError} Refresh from database to try again.</Alert>}
         <Row className="g-4">
           <Col lg={4}>
             <Card className="shadow-sm border-secondary">
@@ -356,11 +358,20 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                             if (topic.id !== selectedId && canDiscard()) { setDirty(false); setClassificationDirty(false); setSelectedId(topic.id) }
                           }}>
                           <div>{topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'}</span></div>
-                          {classificationAvailable && classification && (classification.categoryId || classification.tagIds.length > 0) && (
-                            <div className="d-flex flex-wrap gap-1 mt-1">
-                              {classification.categoryId && <span className="badge text-bg-secondary">Category: {categoryNames.get(classification.categoryId) ?? 'Unavailable category'}</span>}
-                              {classification.tagIds.map((id) => <span className="badge text-bg-info" key={id}>Tag: {tagNames.get(id) ?? 'Unavailable tag'}</span>)}
-                            </div>
+                          {classificationAvailable && classification && (
+                            <>
+                              {(classification.categoryId || classification.tagIds.length > 0 || classification.relevance !== null || classification.onHold) && (
+                                <div className="d-flex flex-wrap gap-1 mt-1">
+                                  {classification.categoryId && <span className="badge text-bg-secondary">Category: {categoryNames.get(classification.categoryId) ?? 'Unavailable category'}</span>}
+                                  {classification.tagIds.map((id) => <span className="badge text-bg-info" key={id}>Tag: {tagNames.get(id) ?? 'Unavailable tag'}</span>)}
+                                  {classification.relevance !== null && <span className="badge text-bg-primary">Relevance: {classification.relevance}/5</span>}
+                                  {classification.onHold && <span className="badge text-bg-warning">On hold</span>}
+                                </div>
+                              )}
+                              {classification.onHold && classification.holdComment && (
+                                <div className="small text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Hold reason: {classification.holdComment}</div>
+                              )}
+                            </>
                           )}
                         </ListGroup.Item>
                       )

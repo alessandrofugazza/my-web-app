@@ -1,13 +1,30 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { classificationChanged, matchesTopicFilters, parseTopicClassification } from './classificationData.ts'
+import { classificationChanged, matchesTopicFilters, parseTopicClassification, topicStatusChanged } from './classificationData.ts'
 
 test('reads an unassigned classification and rejects malformed data', () => {
-  assert.deepEqual(parseTopicClassification({ category_id: null, revision: null, tag_ids: [] }), {
-    categoryId: null, revision: null, tagIds: [],
+  const empty = { category_id: null, revision: null, tag_ids: [], relevance: null, on_hold: false, hold_comment: null }
+  assert.deepEqual(parseTopicClassification(empty), {
+    categoryId: null, revision: null, tagIds: [], relevance: null, onHold: false, holdComment: null,
   })
-  assert.throws(() => parseTopicClassification({ category_id: null, revision: null, tag_ids: ['tag'] }), /invalid/)
-  assert.throws(() => parseTopicClassification({ category_id: null, revision: 'r', tag_ids: [3] }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, tag_ids: ['tag'] }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, revision: 'r', tag_ids: [3] }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, relevance: 5 }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, revision: 'r', relevance: 0 }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, revision: 'r', relevance: 2.5 }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, revision: 'r', relevance: 6 }), /invalid/)
+  assert.throws(() => parseTopicClassification({ ...empty, revision: 'r', on_hold: null }), /invalid/)
+  assert.deepEqual(parseTopicClassification({ ...empty, revision: 'r', relevance: 5, on_hold: true, hold_comment: 'Waiting' }), {
+    categoryId: null, revision: 'r', tagIds: [], relevance: 5, onHold: true, holdComment: 'Waiting',
+  })
+})
+
+test('detects changes to relevance, hold and comment independently', () => {
+  const saved = { categoryId: null, tagIds: [], revision: 'r', relevance: 2, onHold: true, holdComment: 'Waiting' }
+  assert.equal(topicStatusChanged(saved, 2, true, ' Waiting '), false)
+  assert.equal(topicStatusChanged(saved, null, true, 'Waiting'), true)
+  assert.equal(topicStatusChanged(saved, 2, false, 'Waiting'), true)
+  assert.equal(topicStatusChanged(saved, 2, true, ''), true)
 })
 
 test('detects category and tag changes without treating tag order as a change', () => {

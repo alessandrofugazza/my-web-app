@@ -7,7 +7,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205160000_website_note_topics.sql` and
 `supabase/migrations/20261205170000_topic_resources.sql` and
 `supabase/migrations/20261205180000_note_topic_classification.sql` and
-`supabase/migrations/20261205190000_create_classified_website_topic.sql` once in
+`supabase/migrations/20261205190000_create_classified_website_topic.sql` and
+`supabase/migrations/20261205200000_topic_relevance_and_hold.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -20,9 +21,11 @@ Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
 tag cannot be deleted until it is removed from every topic. New categories and
 tags can also be added and assigned while creating a website topic. When editing
-an existing topic, save its category and tags to apply the assignment.
+an existing topic, save its topic details to apply changes.
 The topic list shows saved categories and tags and can be filtered by category,
 tag, and name together, including topics without a category or tags.
+Each topic can also have a relevance from 1 to 5 and an on-hold status with an
+optional reason. The reason is retained when the hold is turned off.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each
