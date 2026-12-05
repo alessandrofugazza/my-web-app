@@ -14,6 +14,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import TopicClassification from './TopicClassification'
+import TopicDeleteModal from './TopicDeleteModal'
 import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import TopicStatusFields from './TopicStatusFields'
@@ -34,7 +35,7 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
       <Card.Header><h2 className="h5 mb-0">{topic.name}</h2></Card.Header>
       <Card.Body>
         <p className="mb-2">Topic ID: {topic.id}</p>
-        <p className="text-secondary">Windows topic names cannot be edited on this site. Rename them in the Windows app and sync.</p>
+        <p className="text-secondary">Windows topics cannot be renamed or deleted on this site. Make these changes in the Windows app and sync.</p>
         {typeof topic.snapshot?.incomplete === 'boolean' && (
           <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
         )}
@@ -58,10 +59,12 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
   )
 }
 
-function WebsiteTopicDetails({ topic, userId, disabled, onDirtyChange, onBusyChange, onRenamed }: {
+function WebsiteTopicDetails({ topic, userId, disabled, deleteDisabled, onDelete, onDirtyChange, onBusyChange, onRenamed }: {
   topic: WebsiteTopic
   userId: string
   disabled: boolean
+  deleteDisabled: boolean
+  onDelete: () => void
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onRenamed: (topic: WebsiteTopic) => void
@@ -121,7 +124,13 @@ function WebsiteTopicDetails({ topic, userId, disabled, onDirtyChange, onBusyCha
                 onClick={() => { setName(topic.name); setEditing(false); setError(null) }}>Cancel</Button>
             </div>
           </Form>
-        ) : <Button size="sm" variant="outline-primary" disabled={disabled} onClick={() => setEditing(true)}>Edit name</Button>}
+        ) : (
+          <div className="d-flex flex-wrap gap-2">
+            <Button size="sm" variant="outline-primary" disabled={disabled} onClick={() => setEditing(true)}>Edit name</Button>
+            <Button size="sm" variant="outline-danger" disabled={deleteDisabled || disabled} onClick={onDelete}>Delete topic</Button>
+          </div>
+        )}
+        {deleteDisabled && <p className="form-text mb-0">Save or discard unsaved changes before deleting the topic.</p>}
       </Card.Body>
     </Card>
   )
@@ -210,6 +219,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [classificationBusy, setClassificationBusy] = useState(false)
   const [nameBusy, setNameBusy] = useState(false)
   const [subtopicsBusy, setSubtopicsBusy] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [bufferRevision, setBufferRevision] = useState(0)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
@@ -348,6 +358,19 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
+  function onTopicDeleted(topicId: string) {
+    setTopics((current) => current.filter(({ topic }) => topic.id !== topicId))
+    setClassifications((current) => {
+      if (!current) return current
+      const next = new Map(current)
+      next.delete(topicId)
+      return next
+    })
+    setSelectedId(null)
+    setDeleteOpen(false)
+    refreshBuffer()
+    notifySuccess('Website topic deleted.')
+  }
   const handleSorted = useCallback((topicId: string) => {
     if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
   }, [selectedId])
@@ -480,22 +503,29 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             {selectedTopic ? (
               <>
                 {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic} /> : (
-                  <WebsiteTopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic} userId={userId} disabled={topicSaving}
+                  <WebsiteTopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic} userId={userId}
+                    disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
+                    deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
+                    onDelete={() => setDeleteOpen(true)}
                     onDirtyChange={setNameDirty} onBusyChange={setNameBusy} onRenamed={onTopicRenamed} />
                 )}
-                <fieldset disabled={bufferBusy || busy || subtopicsBusy}>
+                <fieldset disabled={bufferBusy || busy || subtopicsBusy || deleteOpen}>
                   <TopicClassification key={selectedTopic.topic.id} topicId={selectedTopic.topic.id} labels={labels}
                     onDirtyChange={setClassificationDirty} onBusyChange={setClassificationBusy} onSuccess={notifySuccess}
                     onClassificationChange={updateClassification} />
                 </fieldset>
-                <fieldset disabled={bufferBusy || classificationBusy || busy}>
+                <fieldset disabled={bufferBusy || classificationBusy || busy || deleteOpen}>
                   <TopicSubtopics key={selectedTopic.topic.id} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setSubtopicsDirty} onBusyChange={setSubtopicsBusy} onSuccess={notifySuccess} />
                 </fieldset>
-                <fieldset disabled={bufferBusy || classificationBusy || subtopicsBusy}>
+                <fieldset disabled={bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}>
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} />
                 </fieldset>
+                {deleteOpen && selectedTopic.source === 'website' && (
+                  <TopicDeleteModal topicId={selectedTopic.topic.id} onCancel={() => setDeleteOpen(false)}
+                    onDeleted={() => onTopicDeleted(selectedTopic.topic.id)} />
+                )}
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}
           </Col>

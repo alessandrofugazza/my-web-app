@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react'
+import Alert from 'react-bootstrap/Alert'
+import Button from 'react-bootstrap/Button'
+import Modal from 'react-bootstrap/Modal'
+import Spinner from 'react-bootstrap/Spinner'
+import { supabase } from '../supabase'
+import { parseTopicDeletionSummary } from './topicDeletion'
+import type { TopicDeletionSummary } from './topicDeletion'
+
+export default function TopicDeleteModal({ topicId, onCancel, onDeleted }: {
+  topicId: string
+  onCancel: () => void
+  onDeleted: () => void
+}) {
+  const [summary, setSummary] = useState<TopicDeletionSummary | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { data, error } = await supabase.rpc('website_topic_deletion_summary', { p_topic_id: topicId })
+      if (!active) return
+      if (error) setError(`Could not check topic contents: ${error.message}`)
+      else {
+        try { setSummary(parseTopicDeletionSummary(data)) }
+        catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not read the topic contents.') }
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [topicId])
+
+  async function remove() {
+    if (!summary || deleting) return
+    setDeleting(true)
+    setError(null)
+    const { error } = await supabase.rpc('website_delete_note_topic', {
+      p_topic_id: topicId, p_fingerprint: summary.fingerprint,
+    })
+    if (error) {
+      setError(`Could not delete topic: ${error.message}`)
+      setSummary(null)
+      setDeleting(false)
+    } else onDeleted()
+  }
+
+  const otherSections = summary && Object.entries(summary.sections).filter(([section]) => section !== 'learn' && section !== 'sources')
+  return (
+    <Modal show onHide={() => { if (!deleting) onCancel() }} aria-labelledby="delete-topic-title" centered>
+      <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">Delete website topic</Modal.Title></Modal.Header>
+      <Modal.Body>
+        {!summary && !error && <Spinner animation="border" role="status"><span className="visually-hidden">Checking topic contents...</span></Spinner>}
+        {summary && (
+          <>
+            <p className="text-break">Permanently delete <strong>{summary.name}</strong> and its saved contents?</p>
+            <ul>
+              <li>Subtopics to learn: {summary.subtopics}</li>
+              <li>Learn: {summary.sections.learn ?? 0}</li>
+              <li>Resources: {summary.sections.sources ?? 0}</li>
+              {otherSections?.map(([section, count]) => <li key={section}>{section}: {count}</li>)}
+              <li>General notepad: {summary.notepad ? 'Contains text' : 'Empty'}</li>
+              <li>Category: {summary.category ? 'Assigned' : 'None'}</li>
+              <li>Tags: {summary.tags}</li>
+              <li>Relevance or hold details: {summary.status ? 'Set' : 'None'}</li>
+            </ul>
+            <p className="mb-0">This cannot be undone. {summary.buffer} associated {summary.buffer === 1 ? 'note' : 'notes'} in the shared buffer will be kept.</p>
+          </>
+        )}
+        {error && <Alert variant="danger" className="mt-3 mb-0" role="alert">{error} Close and try again.</Alert>}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="outline-secondary" disabled={deleting} onClick={onCancel} autoFocus>Cancel</Button>
+        <Button variant="danger" disabled={!summary || deleting} onClick={() => void remove()}>{deleting ? 'Deleting...' : 'Delete topic'}</Button>
+      </Modal.Footer>
+    </Modal>
+  )
+}

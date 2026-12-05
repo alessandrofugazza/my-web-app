@@ -11,7 +11,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205200000_topic_relevance_and_hold.sql` and
 `supabase/migrations/20261205210000_create_topic_with_status.sql` and
 `supabase/migrations/20261205220000_rename_website_note_topics.sql` and
-`supabase/migrations/20261205230000_topic_subtopics.sql` once in
+`supabase/migrations/20261205230000_topic_subtopics.sql` and
+`supabase/migrations/20261206000000_delete_website_note_topics.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -20,7 +21,10 @@ including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
 Website topic names can be edited on the page. Rename Windows topics in the
-Windows app and sync to update them here.
+Windows app and sync to update them here. Website topics can also be deleted
+after reviewing their saved contents; their workspace and topic details are
+permanently deleted. Shared-buffer notes are kept and detached from the deleted
+topic. Windows topics must be deleted in the Windows app and synced.
 Topics are listed alphabetically, regardless of Windows app priority.
 Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
