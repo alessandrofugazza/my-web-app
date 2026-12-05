@@ -3,8 +3,11 @@
 ## Note Keeping
 
 Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
-`supabase/migrations/20261205150000_note_keeping_buffer.sql` once in
-the Supabase SQL editor. Sign in with the same account used by the Windows app
+`supabase/migrations/20261205150000_note_keeping_buffer.sql` and
+`supabase/migrations/20261205160000_website_note_topics.sql` once in
+the Supabase SQL editor. Create website-only topics on the Note Keeping page;
+they have an optional priority and the same workspace as Windows topics, but
+do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
 and sync the Windows app first. Windows Topics displays the cloud snapshot,
 including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and

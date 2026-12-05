@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
@@ -12,6 +13,8 @@ import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
+import { combineNoteTopics } from './noteTopics'
+import type { NoteTopic, WebsiteTopic } from './noteTopics'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
@@ -46,14 +49,34 @@ function TopicDetails({ topic }: { topic: WindowsTopic }) {
   )
 }
 
+async function loadWebsiteTopics(userId: string) {
+  const topics: WebsiteTopic[] = []
+  while (true) {
+    const { data, error, count } = await supabase.from('website_note_topics')
+      .select('id, name, priority', { count: 'exact' }).eq('user_id', userId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(topics.length, topics.length + 999).overrideTypes<WebsiteTopic[], { merge: false }>()
+    if (error || count === null || (data.length === 0 && topics.length < count)) {
+      return { topics: null, error: error?.message ?? 'Could not retrieve all website topics.' }
+    }
+    topics.push(...data)
+    if (topics.length >= count) return { topics, error: null }
+  }
+}
+
 function WindowsTopicsForUser({ userId }: { userId: string }) {
-  const [topics, setTopics] = useState<WindowsTopic[]>([])
+  const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [websiteError, setWebsiteError] = useState<string | null>(null)
+  const [topicName, setTopicName] = useState('')
+  const [topicPriority, setTopicPriority] = useState('')
+  const [topicSaving, setTopicSaving] = useState(false)
+  const [topicSaveError, setTopicSaveError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [bufferDirty, setBufferDirty] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,19 +93,30 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   useEffect(() => {
     let active = true
     async function load() {
-      const { data, error: loadError } = await supabase.rpc('website_load_windows_topics')
+      const [windowsResult, websiteResult] = await Promise.all([
+        supabase.rpc('website_load_windows_topics'),
+        loadWebsiteTopics(userId),
+      ])
       if (!active) return
-      if (loadError) {
-        setError(`Could not load Windows topics: ${loadError.message}`)
-      } else {
+      let windows: WindowsTopic[] = []
+      let windowsError: string | null = null
+      if (windowsResult.error) windowsError = `Could not load Windows topics: ${windowsResult.error.message}`
+      else {
         try {
-          setTopics(parseWindowsTopics(data))
-          setAppState(isJsonObject(data) ? data.app_state : null)
-          setError(null)
-          if (revision > 0) notifySuccess('Windows topics refreshed.')
+          windows = parseWindowsTopics(windowsResult.data)
+          setAppState(isJsonObject(windowsResult.data) ? windowsResult.data.app_state : null)
         } catch (parseError) {
-          setError(parseError instanceof Error ? parseError.message : 'Could not read the Windows topics.')
+          windowsError = parseError instanceof Error ? parseError.message : 'Could not read the Windows topics.'
         }
+      }
+      setError(windowsError)
+      setWebsiteError(websiteResult.error ? `Could not load website topics: ${websiteResult.error}` : null)
+      try {
+        setTopics(combineNoteTopics(windows, websiteResult.topics ?? []))
+        if (revision > 0 && !windowsError && !websiteResult.error) notifySuccess('Topics refreshed.')
+      } catch (combineError) {
+        setTopics([])
+        setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
       }
       setLoadedRevision(revision)
     }
@@ -91,7 +125,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty) return
+    if (!dirty && !bufferDirty && !topicName && !topicPriority) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -113,14 +147,47 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty])
+  }, [dirty, bufferDirty, topicName, topicPriority])
+
+  async function addWebsiteTopic(event: FormEvent) {
+    event.preventDefault()
+    const name = topicName.trim()
+    const priority = topicPriority ? Number(topicPriority) : null
+    if (!name || name.length > 200 || (priority !== null && (!Number.isInteger(priority) || priority < 1 || priority > 99))) {
+      setTopicSaveError('Enter a topic name and, optionally, a priority from 1 to 99.')
+      return
+    }
+    setTopicSaving(true)
+    setTopicSaveError(null)
+    const { data, error: saveError } = await supabase.from('website_note_topics')
+      .insert({ user_id: userId, name, priority }).select('id, name, priority')
+      .single().overrideTypes<WebsiteTopic, { merge: false }>()
+    if (saveError) setTopicSaveError(`Could not add topic: ${saveError.message}`)
+    else {
+      try {
+        setTopics(combineNoteTopics(
+          topics.filter((item) => item.source === 'windows').map((item) => item.topic),
+          [...topics.filter((item) => item.source === 'website').map((item) => item.topic), data],
+        ))
+        setTopicName('')
+        setTopicPriority('')
+        notifySuccess('Website topic added.')
+      } catch (combineError) {
+        setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
+        setTopics([])
+        setTopicName('')
+        setTopicPriority('')
+      }
+    }
+    setTopicSaving(false)
+  }
 
   function canDiscard() {
     return !dirty || window.confirm('Discard unsaved topic changes?')
   }
 
-  const selectedTopic = topics.find((topic) => topic.id === selectedId)
-  const visibleTopics = topics.filter((topic) => topic.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
+  const visibleTopics = topics.filter(({ topic }) => topic.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
   const loading = loadedRevision !== revision
   const refreshBuffer = useCallback(() => setBufferRevision((current) => current + 1), [])
   const handleSorted = useCallback((topicId: string) => {
@@ -142,29 +209,42 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         ))}
       </ToastContainer>
       <h1 className="mb-4">Note Keeping</h1>
-      <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && !error}
+      <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && topics.length > 0}
         revision={bufferRevision} workspaceDirty={dirty} workspaceBusy={busy}
         onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess} />
-      <section aria-labelledby="windows-topics-heading">
+      <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 id="windows-topics-heading" className="h3 mb-0">Windows Topics</h2>
-        <Button variant="outline-primary" disabled={loading || busy || bufferBusy} onClick={() => {
+        <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || topicSaving} onClick={() => {
           if (canDiscard()) { setDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
-      <p className="text-secondary">Windows app data is read-only here. The workspace below is saved separately to your account.</p>
+      <p className="text-secondary">Add website topics or use Windows topics. Windows app data is read-only here; all workspaces are saved separately.</p>
       {loading ? (
-        <Spinner animation="border" role="status"><span className="visually-hidden">Loading Windows topics...</span></Spinner>
-      ) : error ? (
-        <Alert variant="danger">{error}</Alert>
-      ) : topics.length === 0 ? (
-        <Alert variant="secondary">No Windows topics found. Sync the Windows app to this account, then refresh.</Alert>
+        <Spinner animation="border" role="status"><span className="visually-hidden">Loading topics...</span></Spinner>
       ) : (
+        <>
+        {error && <Alert variant="danger">{error}</Alert>}
+        {websiteError && <Alert variant="danger">{websiteError}</Alert>}
         <Row className="g-4">
           <Col lg={4}>
             <Card className="shadow-sm border-secondary">
               <Card.Header><h2 className="h5 mb-0">Topics</h2></Card.Header>
               <Card.Body>
+                <Form onSubmit={(event) => void addWebsiteTopic(event)} className="mb-3">
+                  <Form.Group controlId="website-topic-name" className="mb-2">
+                    <Form.Label>New website topic</Form.Label>
+                    <Form.Control value={topicName} maxLength={200} disabled={topicSaving || !!websiteError}
+                      onChange={(event) => setTopicName(event.target.value)} required />
+                  </Form.Group>
+                  <Form.Group controlId="website-topic-priority" className="mb-2">
+                    <Form.Label>Priority (optional, 1–99)</Form.Label>
+                    <Form.Control type="number" min={1} max={99} step={1} value={topicPriority}
+                      disabled={topicSaving || !!websiteError} onChange={(event) => setTopicPriority(event.target.value)} />
+                  </Form.Group>
+                  {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
+                  <Button type="submit" disabled={topicSaving || !!websiteError}>Add topic</Button>
+                </Form>
                 {appState !== null && appState !== undefined && (
                   <details className="mb-3">
                     <summary>Windows app state (read-only)</summary>
@@ -175,14 +255,14 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   <Form.Label>Search topics</Form.Label>
                   <Form.Control value={search} onChange={(event) => setSearch(event.target.value)} />
                 </Form.Group>
-                {visibleTopics.length === 0 ? <p className="text-secondary mb-0">No matching topics.</p> : (
+                {visibleTopics.length === 0 ? <p className="text-secondary mb-0">{topics.length === 0 ? 'No topics yet.' : 'No matching topics.'}</p> : (
                   <ListGroup>
-                    {visibleTopics.map((topic) => (
-                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy}
+                    {visibleTopics.map(({ topic, source }) => (
+                      <ListGroup.Item key={topic.id} action active={topic.id === selectedId} disabled={busy || bufferBusy || topicSaving}
                         onClick={() => {
                           if (topic.id !== selectedId && canDiscard()) { setDirty(false); setSelectedId(topic.id) }
                         }}>
-                        {topic.name} <span className="small">· Priority {topic.priority ?? 'TBD'}</span>
+                        {topic.name} <span className="small">· {source === 'website' ? 'Website' : 'Windows'} · Priority {topic.priority ?? 'TBD'}</span>
                       </ListGroup.Item>
                     ))}
                   </ListGroup>
@@ -193,15 +273,21 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           <Col lg={8}>
             {selectedTopic ? (
               <>
-                <TopicDetails topic={selectedTopic} />
+                {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic} /> : (
+                  <Card className="shadow-sm border-secondary mb-3">
+                    <Card.Header><h2 className="h5 mb-0">{selectedTopic.topic.name}</h2></Card.Header>
+                    <Card.Body>Website topic · Priority: {selectedTopic.topic.priority ?? 'Not set'}</Card.Body>
+                  </Card>
+                )}
                 <fieldset disabled={bufferBusy}>
-                  <WindowsTopicWorkspace key={`${selectedTopic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.id}
+                  <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} />
                 </fieldset>
               </>
             ) : <p className="text-secondary">Select a topic to view its data and workspace.</p>}
           </Col>
         </Row>
+        </>
       )}
       </section>
     </div>

@@ -9,7 +9,7 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
-import type { WindowsTopic } from './windowsTopicSnapshot'
+import type { NoteTopic } from './noteTopics'
 
 interface BufferNote {
   id: string
@@ -23,7 +23,7 @@ const columns = 'id, topic_id, content, revision, created_at'
 
 export default function NoteBuffer({ userId, topics, topicsAvailable, revision, workspaceDirty, workspaceBusy, onDirtyChange, onBusyChange, onSorted, onSuccess }: {
   userId: string
-  topics: WindowsTopic[]
+  topics: NoteTopic[]
   topicsAvailable: boolean
   revision: number
   workspaceDirty: boolean
@@ -125,7 +125,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
   }
 
   async function sortNote(note: BufferNote, topicId: string, section: string) {
-    if (!topics.some((topic) => topic.id === topicId)) { setError('Choose an available topic.'); return }
+    if (!topics.some(({ topic }) => topic.id === topicId)) { setError('Choose an available topic.'); return }
     setSaving(true)
     setError(null)
     const { error: sortError } = await supabase.rpc('website_sort_buffer_note', {
@@ -187,7 +187,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                           <>
                             <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{note.content}</div>
                             <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}
-                              {note.topic_id && <> · Original topic: {topics.find((topic) => topic.id === note.topic_id)?.name ?? note.topic_id}</>}
+                              {note.topic_id && <> · Original topic: {topics.find(({ topic }) => topic.id === note.topic_id)?.topic.name ?? note.topic_id}</>}
                             </div>
                             <div className="d-flex flex-wrap gap-2 mt-2">
                               <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
@@ -201,10 +201,10 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                                 <Form.Select value={destination.topicId} disabled={saving || !topicsAvailable}
                                   onChange={(event) => setDestinations((current) => ({ ...current, [note.id]: { ...destination, topicId: event.target.value } }))}>
                                   <option value="">Choose a topic</option>
-                                  {destination.topicId && !topics.some((topic) => topic.id === destination.topicId) && (
+                                  {destination.topicId && !topics.some(({ topic }) => topic.id === destination.topicId) && (
                                     <option value={destination.topicId}>Unavailable: {destination.topicId}</option>
                                   )}
-                                  {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
+                                  {topics.map(({ topic, source }) => <option key={topic.id} value={topic.id}>{topic.name} ({source === 'website' ? 'Website' : 'Windows'})</option>)}
                                 </Form.Select>
                               </Form.Group>
                               <Form.Group controlId={`buffer-section-${note.id}`}>
