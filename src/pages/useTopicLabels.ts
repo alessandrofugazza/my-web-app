@@ -52,12 +52,14 @@ export function useTopicLabels(userId: string, onSuccess: (message: string) => v
   async function mutate(kind: LabelKind, operation: 'add' | 'edit' | 'delete', name: string, label?: TopicLabel) {
     const trimmed = name.trim()
     if (operation !== 'delete' && (!trimmed || trimmed.length > 200)) {
-      setError('Enter a name of up to 200 characters.')
-      return false
+      const message = 'Enter a name of up to 200 characters.'
+      setError(message)
+      return { label: null, error: message }
     }
     if (operation !== 'add' && !label) {
-      setError('The selected item is missing. Reload the page.')
-      return false
+      const message = 'The selected item is missing. Reload the page.'
+      setError(message)
+      return { label: null, error: message }
     }
     setSaving(true)
     setError(null)
@@ -68,17 +70,19 @@ export function useTopicLabels(userId: string, onSuccess: (message: string) => v
     else if (label) query = base.delete().eq('id', label.id).eq('user_id', userId).eq('name', label.name)
     else {
       setSaving(false)
-      setError('The selected item is missing. Reload the page.')
-      return false
+      const message = 'The selected item is missing. Reload the page.'
+      setError(message)
+      return { label: null, error: message }
     }
     const { data, error: mutationError } = await query.select('id, name').maybeSingle().overrideTypes<TopicLabel | null, { merge: false }>()
+    let message: string | null = null
     if (mutationError) {
       const detail = mutationError.code === '23503'
         ? 'This item is assigned to a topic. Remove all assignments before deleting it.'
         : mutationError.code === '23505' ? 'An item with this name already exists.' : mutationError.message
-      setError(`Could not ${operation} ${kind}: ${detail}`)
+      message = `Could not ${operation} ${kind}: ${detail}`
     } else if (!data) {
-      setError('This item changed or was removed elsewhere. Reload the page before trying again.')
+      message = 'This item changed or was removed elsewhere. Reload the page before trying again.'
     } else {
       const setItems = kind === 'category' ? setCategories : setTags
       setItems((current) => sorted(operation === 'add' ? [...current, data]
@@ -86,8 +90,9 @@ export function useTopicLabels(userId: string, onSuccess: (message: string) => v
           : current.filter((item) => item.id !== data.id)))
       onSuccess(`${kind === 'category' ? 'Category' : 'Tag'} ${operation === 'add' ? 'added' : operation === 'edit' ? 'updated' : 'deleted'}.`)
     }
+    if (message) setError(message)
     setSaving(false)
-    return !mutationError && data !== null
+    return { label: message ? null : data, error: message }
   }
 
   return { categories, tags, loading, loadError, error, setError, saving, mutate }

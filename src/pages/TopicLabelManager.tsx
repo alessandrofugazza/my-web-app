@@ -26,7 +26,8 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
 
   async function add(event: FormEvent, kind: LabelKind) {
     event.preventDefault()
-    if (await labels.mutate(kind, 'add', drafts[kind])) setDrafts((current) => ({ ...current, [kind]: '' }))
+    const result = await labels.mutate(kind, 'add', drafts[kind])
+    if (result.label) setDrafts((current) => ({ ...current, [kind]: '' }))
   }
 
   return (
@@ -65,7 +66,7 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
                                 {editing?.kind === kind && editing.label.id === item.id ? (
                                   <Form onSubmit={(event) => {
                                     event.preventDefault()
-                                    void labels.mutate(kind, 'edit', editName, item).then((success) => { if (success) setEditing(null) })
+                                    void labels.mutate(kind, 'edit', editName, item).then((result) => { if (result.label) setEditing(null) })
                                   }}>
                                     <Form.Label htmlFor={`edit-label-${item.id}`}>Name</Form.Label>
                                     <Form.Control id={`edit-label-${item.id}`} value={editName} maxLength={200} disabled={labels.saving}
@@ -106,7 +107,7 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
         error={labels.error} busy={labels.saving} onCancel={() => { setPendingDelete(null); labels.setError(null) }}
         onConfirm={() => {
           if (pendingDelete) void labels.mutate(pendingDelete.kind, 'delete', '', pendingDelete.label)
-            .then((success) => { if (success) setPendingDelete(null) })
+            .then((result) => { if (result.label) setPendingDelete(null) })
         }} />
     </Card>
   )

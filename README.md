@@ -17,7 +17,9 @@ permissions are required.
 Topics are listed alphabetically, regardless of Windows app priority.
 Manage account-private categories and tags on the page. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
-tag cannot be deleted until it is removed from every topic.
+tag cannot be deleted until it is removed from every topic. New categories and
+tags can also be added while editing a topic; save the topic's category and tags
+to apply the assignment.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each

@@ -4,11 +4,12 @@ import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
+import InputGroup from 'react-bootstrap/InputGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import { supabase } from '../supabase'
 import { classificationChanged, parseTopicClassification } from './classificationData'
 import type { TopicClassification as Classification } from './classificationData'
-import type { useTopicLabels } from './useTopicLabels'
+import type { LabelKind, useTopicLabels } from './useTopicLabels'
 
 export default function TopicClassification({ topicId, labels, onDirtyChange, onBusyChange, onSuccess }: {
   topicId: string
@@ -22,10 +23,14 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
   const [tagIds, setTagIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [newLabels, setNewLabels] = useState<Record<LabelKind, string>>({ category: '', tag: '' })
+  const [creationError, setCreationError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const dirty = saved !== null && classificationChanged(saved, categoryId, tagIds)
+  const assignmentDirty = saved !== null && classificationChanged(saved, categoryId, tagIds)
+  const dirty = assignmentDirty || Object.values(newLabels).some((name) => name.length > 0)
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
-  useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
+  useEffect(() => { onBusyChange(saving || creating) }, [saving, creating, onBusyChange])
 
   useEffect(() => {
     let active = true
@@ -72,6 +77,38 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
     setSaving(false)
   }
 
+  async function createLabel(kind: LabelKind) {
+    setCreating(true)
+    setCreationError(null)
+    const result = await labels.mutate(kind, 'add', newLabels[kind])
+    if (result.label) {
+      const id = result.label.id
+      if (kind === 'category') setCategoryId(id)
+      else setTagIds((current) => [...current, id])
+      setNewLabels((current) => ({ ...current, [kind]: '' }))
+    } else {
+      setCreationError(result.error)
+    }
+    setCreating(false)
+  }
+
+  function newLabelInput(kind: LabelKind) {
+    return (
+      <Form.Group controlId={`inline-topic-${kind}`} className="mt-2">
+        <Form.Label>New {kind}</Form.Label>
+        <InputGroup>
+          <Form.Control value={newLabels[kind]} maxLength={200} disabled={saving || labels.saving || creating}
+            onChange={(event) => setNewLabels((current) => ({ ...current, [kind]: event.target.value }))}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') { event.preventDefault(); void createLabel(kind) }
+            }} />
+          <Button type="button" variant="outline-primary" disabled={saving || labels.saving || creating}
+            onClick={() => void createLabel(kind)}>Add {kind}</Button>
+        </InputGroup>
+      </Form.Group>
+    )
+  }
+
   const missingTags = tagIds.filter((id) => !labels.tags.some((tag) => tag.id === id))
   const availableTags = [...labels.tags, ...missingTags.map((id) => ({ id, name: `Unavailable tag (${id})` }))]
   return (
@@ -81,6 +118,7 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
         {loading || labels.loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading category and tags...</span></Spinner> : (
           <>
             {error && <Alert variant="danger">{error}</Alert>}
+            {creationError && <Alert variant="danger">{creationError}</Alert>}
             {labels.loadError && <Alert variant="danger">Categories and tags could not be loaded. Reload the page.</Alert>}
             {saved && !labels.loadError && (
               <Form onSubmit={(event) => void save(event)}>
@@ -94,18 +132,21 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
                     )}
                     {labels.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                   </Form.Select>
+                  {newLabelInput('category')}
                 </Form.Group>
                 <fieldset disabled={saving || labels.saving}>
                   <legend className="fs-6">Tags (optional)</legend>
-                  {availableTags.length === 0 ? <p className="text-secondary">No tags yet. Add one above.</p> : availableTags.map((tag) => (
+                  {availableTags.length === 0 ? <p className="text-secondary">No tags yet.</p> : availableTags.map((tag) => (
                     <Form.Check key={tag.id} id={`topic-tag-${tag.id}`} label={tag.name}
                       checked={tagIds.includes(tag.id)} onChange={(event) => {
                         setTagIds((current) => event.target.checked ? [...current, tag.id] : current.filter((id) => id !== tag.id))
                       }} />
                   ))}
+                  {newLabelInput('tag')}
                 </fieldset>
-                <Button type="submit" className="mt-3" disabled={saving || labels.saving || !dirty}>Save category and tags</Button>
+                <Button type="submit" className="mt-3" disabled={saving || labels.saving || creating || !assignmentDirty}>Save category and tags</Button>
                 {dirty && <span className="text-secondary ms-2">Unsaved changes</span>}
+                <div className="form-text">New labels are saved when added; save category and tags to assign them to this topic.</div>
               </Form>
             )}
           </>
