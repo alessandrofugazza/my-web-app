@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resourceValues } from './resourceFields.ts'
+import { resourceValues, topicCheckOutValues } from './resourceFields.ts'
 
 test('resource details are optional and normalized', () => {
   assert.deepEqual(resourceValues({ comment: '  ', relevance: '', link: '' }).values, {
@@ -18,4 +18,15 @@ test('rejects invalid relevance and non-web links', () => {
   for (const relevance of ['0', '6', '1.5']) {
     assert.ok(resourceValues({ comment: '', relevance, link: '' }).error)
   }
+})
+
+test('validates and normalizes topic check-out entries', () => {
+  assert.deepEqual(topicCheckOutValues('  Explore  ', { comment: '  Details ', link: ' https://example.com ' }).values, {
+    content: 'Explore', resource_comment: 'Details', resource_relevance: null, resource_link: 'https://example.com',
+  })
+  assert.ok(topicCheckOutValues('  ', { comment: '', link: '' }).error)
+  assert.ok(topicCheckOutValues('x'.repeat(201), { comment: '', link: '' }).error)
+  assert.ok(topicCheckOutValues('Title', { comment: 'x'.repeat(2001), link: '' }).error)
+  assert.ok(topicCheckOutValues('Title', { comment: '', link: 'javascript:alert(1)' }).error)
+  assert.ok(topicCheckOutValues('Title', { comment: '', link: `https://example.com/${'x'.repeat(2048)}` }).error)
 })

@@ -93,7 +93,7 @@ export default function TopicClassification({ topicId, labels, onDirtyChange, on
 
   return (
     <Card className="shadow-sm border-secondary mb-3">
-      <Card.Header><h3 className="h5 mb-0">Topic details</h3></Card.Header>
+      <Card.Header><h3 id="topic-subsection-details" tabIndex={-1} className="h5 mb-0 topic-subsection-heading">Topic details</h3></Card.Header>
       <Card.Body>
         {loading || labels.loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading category and tags...</span></Spinner> : (
           <>

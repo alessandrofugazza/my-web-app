@@ -7,6 +7,7 @@ import Col from 'react-bootstrap/Col'
 import Collapse from 'react-bootstrap/Collapse'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
+import Modal from 'react-bootstrap/Modal'
 import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
 import Toast from 'react-bootstrap/Toast'
@@ -15,7 +16,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import TopicClassification from './TopicClassification'
-import TopicCountIcons from './TopicCountIcons'
+import TopicCountIcons, { TopicSectionNavigation } from './TopicCountIcons'
 import TopicDeleteModal from './TopicDeleteModal'
 import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
@@ -24,8 +25,8 @@ import TopicSubtopics from './TopicSubtopics'
 import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
 import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
-import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics'
-import type { NoteTopic, WebsiteTopic, WindowsAssociationFilter } from './noteTopics'
+import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic, sortNoteTopics } from './noteTopics'
+import type { NoteTopic, TopicSort, WebsiteTopic, WindowsAssociationFilter } from './noteTopics'
 import type { TopicListClassification } from './classificationData'
 import { useTopicLabels } from './useTopicLabels'
 import WindowsTopicWorkspace from './WindowsTopicWorkspace'
@@ -60,37 +61,52 @@ function TopicDetails({ topic, disabled, deleteDisabled, onDelete, onDetach }: {
   onDelete: () => void
   onDetach: () => void
 }) {
+  const [informationOpen, setInformationOpen] = useState(false)
   const { cover, ...otherDetails } = topic.details ?? {}
   return (
     <Card className="shadow-sm border-secondary mb-3">
-      <Card.Header><h2 className="h5 mb-0">{topic.name} <WindowsSnapshotIcon /></h2></Card.Header>
+      <Card.Header className="d-flex justify-content-between align-items-center gap-2">
+        <h2 className="h5 mb-0">{topic.name} <WindowsSnapshotIcon /></h2>
+        <Button type="button" size="sm" variant="outline-secondary" aria-label="Show Windows topic information"
+          title="Show Windows topic information" onClick={() => setInformationOpen(true)}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+        </Button>
+      </Card.Header>
       <Card.Body>
-        <p className="mb-2">Topic ID: {topic.id}</p>
-        <p className="text-secondary">Rename this topic in the Windows app and sync.</p>
         <div className="d-flex flex-wrap gap-2">
           <Button size="sm" variant="outline-secondary" disabled={disabled || deleteDisabled} onClick={onDetach}>Remove Windows association</Button>
           <Button size="sm" variant="outline-danger" disabled={disabled || deleteDisabled} onClick={onDelete}>Delete topic</Button>
         </div>
         {deleteDisabled && <p className="form-text mb-0">Save or discard unsaved changes before deleting the topic.</p>}
-        {typeof topic.snapshot?.incomplete === 'boolean' && (
-          <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
-        )}
-        {typeof topic.snapshot?.notes === 'string' && (
-          <>
-            <h3 className="h6">Windows app notes</h3>
-            <p className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{topic.snapshot.notes || 'No notes.'}</p>
-          </>
-        )}
-        {typeof cover === 'string' && cover && (
-          <div className="mb-3"><img src={`data:image/png;base64,${cover}`} alt={`${topic.name} Kindle cover`} style={{ maxWidth: '12rem', maxHeight: '16rem' }} /></div>
-        )}
-        <details>
-          <summary>All Windows topic data (read-only)</summary>
+        <TopicSectionNavigation />
+      </Card.Body>
+      <Modal show={informationOpen} onHide={() => setInformationOpen(false)} aria-labelledby="windows-topic-information-title" size="lg" scrollable>
+        <Modal.Header closeButton><Modal.Title id="windows-topic-information-title">Windows topic information</Modal.Title></Modal.Header>
+        <Modal.Body>
+          <p className="mb-2">Topic ID: {topic.id}</p>
+          <p className="text-secondary">Rename this topic in the Windows app and sync.</p>
+          {typeof topic.snapshot?.incomplete === 'boolean' && (
+            <p className="mb-2">Incomplete: {topic.snapshot.incomplete ? 'Yes' : 'No'}</p>
+          )}
+          {typeof topic.snapshot?.notes === 'string' && (
+            <>
+              <h3 className="h6">Windows app notes</h3>
+              <p className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{topic.snapshot.notes || 'No notes.'}</p>
+            </>
+          )}
+          {typeof cover === 'string' && cover && (
+            <div className="mb-3"><img src={`data:image/png;base64,${cover}`} alt={`${topic.name} Kindle cover`} style={{ maxWidth: '12rem', maxHeight: '16rem' }} /></div>
+          )}
+          <h3 className="h6">All Windows topic data (read-only)</h3>
           <pre className="text-break mt-2 mb-0" style={{ whiteSpace: 'pre-wrap' }}>
             {JSON.stringify({ details: topic.details ? otherDetails : null, snapshot: topic.snapshot, activity: topic.activity }, null, 2)}
           </pre>
-        </details>
-      </Card.Body>
+        </Modal.Body>
+      </Modal>
     </Card>
   )
 }
@@ -166,6 +182,7 @@ function WebsiteTopicDetails({ topic, userId, disabled, deleteDisabled, onDelete
           </div>
         )}
         {deleteDisabled && <p className="form-text mb-0">Save or discard unsaved changes before deleting the topic.</p>}
+        <TopicSectionNavigation />
       </Card.Body>
     </Card>
   )
@@ -250,6 +267,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [categoryFilter, setCategoryFilter] = useState('')
   const [tagFilter, setTagFilter] = useState('')
   const [associationFilter, setAssociationFilter] = useState<WindowsAssociationFilter>('all')
+  const [topicSort, setTopicSort] = useState<TopicSort>('name')
   const [classifications, setClassifications] = useState<Map<string, TopicListClassification> | null>(null)
   const [classificationsError, setClassificationsError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -427,8 +445,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
 
   const selectedTopic = topics.find(({ topic }) => topic.id === selectedId)
   const classificationAvailable = classifications !== null && !labels.loading && !labels.loadError
-  const visibleTopics = error && associationFilter !== 'all' ? [] : filterNoteTopics(topics, classifications,
+  const filteredTopics = error && associationFilter !== 'all' ? [] : filterNoteTopics(topics, classifications,
     search, classificationAvailable ? categoryFilter : '', classificationAvailable ? tagFilter : '', associationFilter)
+  const visibleTopics = classificationAvailable && classifications
+    ? sortNoteTopics(filteredTopics, classifications, topicSort) : filteredTopics
   const categoryNames = new Map(labels.categories.map(({ id, name }) => [id, name]))
   const tagNames = new Map(labels.tags.map(({ id, name }) => [id, name]))
   const loading = loadedRevision !== revision
@@ -624,6 +644,19 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     <option value="website">Without Windows association</option>
                   </Form.Select>
                 </Form.Group>
+                <Form.Group controlId="topic-sort" className="mb-3">
+                  <Form.Label>Sort topics</Form.Label>
+                  <Form.Select value={classificationAvailable ? topicSort : 'name'} disabled={!classificationAvailable}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'name' || value === 'relevance-desc' || value === 'relevance-asc') setTopicSort(value)
+                    }}>
+                    <option value="name">Name (A to Z)</option>
+                    <option value="relevance-desc">Relevance (high to low)</option>
+                    <option value="relevance-asc">Relevance (low to high)</option>
+                  </Form.Select>
+                  {!classificationAvailable && <Form.Text>Relevance sorting is unavailable; topics are shown alphabetically.</Form.Text>}
+                </Form.Group>
                 <Button type="button" variant="outline-secondary" className="mb-3"
                   disabled={!search && !categoryFilter && !tagFilter && associationFilter === 'all'}
                   onClick={() => { setSearch(''); setCategoryFilter(''); setTagFilter(''); setAssociationFilter('all') }}>
@@ -674,7 +707,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
           <Col lg={8}>
             {selectedTopic ? (
               <>
-                {selectedTopic.source === 'windows' ? <TopicDetails topic={selectedTopic.topic}
+                {selectedTopic.source === 'windows' ? <TopicDetails key={selectedTopic.topic.id} topic={selectedTopic.topic}
                   disabled={topicSaving || busy || bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}
                   deleteDisabled={dirty || classificationDirty || subtopicsDirty || bufferDirty}
                   onDelete={() => setDeleteMode('delete')} onDetach={() => setDeleteMode('detach')} /> : (
@@ -693,10 +726,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                   <TopicSubtopics key={selectedTopic.topic.id} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setSubtopicsDirty} onBusyChange={setSubtopicsBusy} onSuccess={notifySuccess} onCountsChange={refreshCounts} />
                 </fieldset>
+                <div id="topic-workspace" tabIndex={-1} aria-label="Topic workspace" className="topic-subsection-heading">
                 <fieldset disabled={bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}>
                   <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} onCountsChange={refreshCounts} />
                 </fieldset>
+                </div>
                 {deleteOpen && (
                   <TopicDeleteModal topicId={selectedTopic.topic.id} source={selectedTopic.source} detach={deleteMode === 'detach'}
                     onCancel={() => setDeleteMode(null)}

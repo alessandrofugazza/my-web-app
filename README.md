@@ -16,7 +16,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206010000_topic_workspace_counts.sql` and
 `supabase/migrations/20261206020000_windows_topic_deletion.sql` and
 `supabase/migrations/20261206030000_windows_topic_detachment.sql` and
-`supabase/migrations/20261206040000_things_to_check_out.sql` once in
+`supabase/migrations/20261206040000_things_to_check_out.sql` and
+`supabase/migrations/20261206050000_topic_check_out.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -37,7 +38,9 @@ local notes, saved tabs, and history, including unsynced changes. Active topics
 must be finished first, and at least one Windows topic must remain.
 The website topic creation form is collapsed by default; expand it using
 Add topic.
-Topics are listed alphabetically, regardless of Windows app priority.
+Topics are listed alphabetically by default, regardless of Windows app priority.
+Sort by relevance, high to low or low to high, for both Windows-associated and
+other topics. Unrated topics appear last, with ties sorted alphabetically.
 Use **Manage categories and tags** within Topics to manage account-private
 categories and tags. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
@@ -47,17 +50,23 @@ an existing topic, save its topic details to apply changes.
 The topic list shows saved categories and tags and can be filtered by category,
 tag, name, and Windows association together, including topics without a category
 or tags. Windows association is based on the last synced snapshot.
-Clear filters resets all of these filters together.
+Clear filters resets all of these filters together without changing the sort order.
 Above the list, a warning counts all topics without a Windows association that
 have no saved relevance rating, regardless of the active filters.
-Topic previews show icons and counts for subtopics, Learn, and resources; the
+Topic previews show icons and counts for subtopics, Learn, resources, and
+things to check out; the
 notepad icon shows 1 when it contains text and 0 when it is empty.
+The selected topic's icon buttons jump to its subsections. For a Windows topic,
+the information icon opens its ID and read-only Windows data.
 Each topic can also have a relevance from 1 to 5 and an on-hold status with an
 optional reason, including when creating a website topic. The reason is retained
 when the hold is turned off.
 Each topic also has a separate subtopics-to-learn list, with optional priority
 (1–5), comment, and on-hold status with an optional reason. Hold reasons are
 retained when the hold is turned off.
+Each topic also has its own things-to-check-out list with a title and optional
+comment and HTTP(S) link. These entries are separate from the page-wide list and
+are deleted with the topic.
 Use the icon grid to switch between Note Keeping sections; Topics is shown first.
 Drafts and filters are retained when switching sections, and the grid indicates
 unsaved changes, load errors, and notes waiting to be sorted.

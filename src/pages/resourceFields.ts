@@ -30,3 +30,13 @@ export function resourceValues(fields: ResourceFields) {
     },
   } as const
 }
+
+export function topicCheckOutValues(title: string, fields: Pick<ResourceFields, 'comment' | 'link'>) {
+  const content = title.trim()
+  if (!content || content.length > 200) return { error: 'Enter a title of up to 200 characters.' } as const
+  if (fields.comment.length > 2000) return { error: 'Comment must be at most 2000 characters.' } as const
+  if (fields.link.trim().length > 2048) return { error: 'Link must be at most 2048 characters.' } as const
+  const resource = resourceValues({ ...fields, relevance: '' })
+  if (resource.error) return resource
+  return { error: null, values: { content, ...resource.values } } as const
+}

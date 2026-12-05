@@ -12,6 +12,12 @@ export type NoteTopic =
   | { source: 'website'; topic: WebsiteTopic }
 
 export type WindowsAssociationFilter = 'all' | 'windows' | 'website'
+export type TopicSort = 'name' | 'relevance-desc' | 'relevance-asc'
+
+function compareTopicNames(a: NoteTopic, b: NoteTopic): number {
+  return a.topic.name.localeCompare(b.topic.name, undefined, { sensitivity: 'base' })
+    || a.topic.id.localeCompare(b.topic.id)
+}
 
 export function filterNoteTopics(topics: NoteTopic[], classifications: ReadonlyMap<string, TopicListClassification> | null,
   search: string, category: string, tag: string, association: WindowsAssociationFilter): NoteTopic[] {
@@ -25,6 +31,21 @@ export function countUnratedWebsiteTopics(topics: NoteTopic[], classifications: 
     source === 'website' && (classifications.get(topic.id)?.relevance ?? null) === null).length
 }
 
+export function sortNoteTopics(topics: NoteTopic[], classifications: ReadonlyMap<string, TopicListClassification>, sort: TopicSort): NoteTopic[] {
+  return [...topics].sort((a, b) => {
+    if (sort !== 'name') {
+      const aRelevance = classifications.get(a.topic.id)?.relevance ?? null
+      const bRelevance = classifications.get(b.topic.id)?.relevance ?? null
+      if (aRelevance === null && bRelevance !== null) return 1
+      if (aRelevance !== null && bRelevance === null) return -1
+      if (aRelevance !== null && bRelevance !== null && aRelevance !== bRelevance) {
+        return sort === 'relevance-desc' ? bRelevance - aRelevance : aRelevance - bRelevance
+      }
+    }
+    return compareTopicNames(a, b)
+  })
+}
+
 export function combineNoteTopics(windows: WindowsTopic[], website: WebsiteTopic[]): NoteTopic[] {
   const windowsIds = new Set(windows.map((topic) => topic.id))
   if (website.some((topic) => windowsIds.has(topic.id))) {
@@ -35,8 +56,7 @@ export function combineNoteTopics(windows: WindowsTopic[], website: WebsiteTopic
     ...windows.map((topic): NoteTopic => ({ source: 'windows', topic })),
     ...website.map((topic): NoteTopic => ({ source: 'website', topic })),
   ]
-  return topics.sort((a, b) => a.topic.name.localeCompare(b.topic.name, undefined, { sensitivity: 'base' })
-    || a.topic.id.localeCompare(b.topic.id))
+  return topics.sort(compareTopicNames)
 }
 
 export function renameWebsiteTopic(topics: NoteTopic[], updated: WebsiteTopic): NoteTopic[] {

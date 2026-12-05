@@ -173,7 +173,7 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
 
   return (
     <Card className="shadow-sm border-secondary mb-3">
-      <Card.Header><h3 className="h5 mb-0">Subtopics to learn</h3></Card.Header>
+      <Card.Header><h3 id="topic-subsection-subtopics" tabIndex={-1} className="h5 mb-0 topic-subsection-heading">Subtopics to learn</h3></Card.Header>
       <Card.Body>
         {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading subtopics...</span></Spinner>
           : loadError ? <Alert variant="danger">{loadError} Refresh topics to try again.</Alert> : (

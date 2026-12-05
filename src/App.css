@@ -87,6 +87,10 @@
   border: 2px solid var(--bs-warning);
 }
 
+.topic-subsection-heading {
+  scroll-margin-top: 1rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .todo-completing {
     animation: todo-completion-fade 1.2s ease forwards;

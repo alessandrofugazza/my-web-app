@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics.ts'
+import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic, sortNoteTopics } from './noteTopics.ts'
 
 test('combines topics alphabetically regardless of origin, case or priority', () => {
   const windows = [
@@ -61,4 +61,22 @@ test('counts only non-Windows topics without a saved relevance rating', () => {
   classifications.set('missing', classification(5))
   classifications.set('unrated', classification(1))
   assert.equal(countUnratedWebsiteTopics(topics, classifications), 0)
+})
+
+test('sorts mixed topics by relevance in either direction, keeping unrated topics last', () => {
+  const topics = combineNoteTopics(
+    [{ id: 'win', name: 'Windows', details: null, snapshot: null, activity: null }],
+    [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }, { id: 'c', name: 'Charlie' }, { id: 'd', name: 'Delta' }],
+  )
+  const classification = (relevance) => ({ categoryId: null, tagIds: [], relevance, onHold: false, holdComment: null })
+  const classifications = new Map([
+    ['win', classification(5)], ['a', classification(2)], ['b', classification(2)], ['c', classification(null)],
+  ])
+  const ids = (sort) => sortNoteTopics(topics, classifications, sort).map(({ topic }) => topic.id)
+  assert.deepEqual(ids('name'), ['a', 'b', 'c', 'd', 'win'])
+  assert.deepEqual(ids('relevance-desc'), ['win', 'a', 'b', 'c', 'd'])
+  assert.deepEqual(ids('relevance-asc'), ['a', 'b', 'win', 'c', 'd'])
+  classifications.set('d', classification(1))
+  assert.deepEqual(ids('relevance-desc'), ['win', 'a', 'b', 'd', 'c'])
+  assert.deepEqual(topics.map(({ topic }) => topic.id), ['a', 'b', 'c', 'd', 'win'])
 })
