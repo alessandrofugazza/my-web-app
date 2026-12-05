@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
-import Collapse from 'react-bootstrap/Collapse'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
@@ -24,7 +23,7 @@ interface BufferNote {
 
 const columns = 'id, topic_id, content, revision, created_at, resource_comment, resource_relevance, resource_link'
 
-export default function NoteBuffer({ userId, topics, topicsAvailable, revision, workspaceDirty, workspaceBusy, onDirtyChange, onBusyChange, onSorted, onSuccess }: {
+export default function NoteBuffer({ userId, topics, topicsAvailable, revision, workspaceDirty, workspaceBusy, onDirtyChange, onBusyChange, onSorted, onSuccess, onStatusChange }: {
   userId: string
   topics: NoteTopic[]
   topicsAvailable: boolean
@@ -35,12 +34,12 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
   onBusyChange: (busy: boolean) => void
   onSorted: (topicId: string) => void
   onSuccess: (message: string) => void
+  onStatusChange: (count: number | null, hasError: boolean) => void
 }) {
   const [notes, setNotes] = useState<BufferNote[]>([])
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<BufferNote | null>(null)
   const [editText, setEditText] = useState('')
@@ -144,22 +143,18 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
   }
 
   const loading = loadedRevision !== revision
+  useEffect(() => { onStatusChange(loading || loadError ? null : notes.length, !!loadError) },
+    [loading, loadError, notes.length, onStatusChange])
   return (
     <Card className="shadow-sm border-secondary mb-4">
       <Card.Header>
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h2 className="h5 mb-0">Notes buffer</h2>
-          <div className="d-flex align-items-center gap-3">
-            {!loading && !loadError && notes.length > 0 && <span className="text-warning" role="status">{notes.length} {notes.length === 1 ? 'note' : 'notes'} to sort</span>}
-            <Button size="sm" variant="outline-secondary" aria-expanded={open} aria-controls="notes-buffer-content"
-              onClick={() => setOpen(!open)}>{open ? 'Collapse' : 'Expand'}</Button>
-          </div>
+          {!loading && !loadError && notes.length > 0 && <span className="text-warning" role="status">{notes.length} {notes.length === 1 ? 'note' : 'notes'} to sort</span>}
         </div>
       </Card.Header>
       {loading && <Card.Body><Spinner animation="border" size="sm" role="status"><span className="visually-hidden">Loading notes buffer...</span></Spinner></Card.Body>}
       {loadError && <Card.Body><Alert variant="danger" className="mb-0">{loadError} Reload the page to try again.</Alert></Card.Body>}
-      <Collapse in={open}>
-        <div id="notes-buffer-content">
           {!loading && !loadError && (
             <Card.Body>
               {error && !pendingDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
@@ -244,8 +239,6 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
               )}
             </Card.Body>
           )}
-        </div>
-      </Collapse>
       <ConfirmDeleteModal show={pendingDelete !== null} message="Delete this buffered note permanently?"
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void deleteNote()} />
     </Card>

@@ -38,7 +38,8 @@ must be finished first, and at least one Windows topic must remain.
 The website topic creation form is collapsed by default; expand it using
 Add topic.
 Topics are listed alphabetically, regardless of Windows app priority.
-Manage account-private categories and tags on the page. Each Windows or website
+Use **Manage categories and tags** within Topics to manage account-private
+categories and tags. Each Windows or website
 topic can have one optional category and multiple tags. An assigned category or
 tag cannot be deleted until it is removed from every topic. New categories and
 tags can also be added and assigned while creating a website topic. When editing
@@ -55,12 +56,15 @@ when the hold is turned off.
 Each topic also has a separate subtopics-to-learn list, with optional priority
 (1–5), comment, and on-hold status with an optional reason. Hold reasons are
 retained when the hold is turned off.
-The collapsible **Things to check out** section is separate from topics. Add
+Use the icon grid to switch between Note Keeping sections; Topics is shown first.
+Drafts and filters are retained when switching sections, and the grid indicates
+unsaved changes, load errors, and notes waiting to be sorted.
+The **Things to check out** section is separate from topics. Add
 entries with a title, a required category, and optional priority (1–5),
 details, and HTTP(S) link. Create, rename, and delete its own categories;
 assigned categories cannot be deleted. Entries remain until deleted.
 
-The collapsible notes buffer at the top is shared across topics and warns when
+The notes buffer is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each
 note to its Learn section, Resources, or general notepad. Existing
 topic buffer notes retain their original topic as a suggested destination.

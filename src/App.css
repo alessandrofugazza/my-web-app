@@ -62,6 +62,27 @@
   overflow-y: auto;
 }
 
+.note-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .note-section-grid {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+}
+
+.note-section-button {
+  min-height: 7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .todo-completing {
     animation: todo-completion-fade 1.2s ease forwards;

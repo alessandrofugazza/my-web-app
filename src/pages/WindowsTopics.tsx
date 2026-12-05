@@ -32,6 +32,14 @@ import WindowsTopicWorkspace from './WindowsTopicWorkspace'
 import { isJsonObject, parseWindowsTopics } from './windowsTopicSnapshot'
 import type { WindowsTopic } from './windowsTopicSnapshot'
 
+const noteSections = [
+  { id: 'topics', label: 'Topics', icon: 'M3 5h7l2 2h9v12H3z' },
+  { id: 'buffer', label: 'Notes buffer', icon: 'M4 4h16v16H4z M4 14h5l2 2h2l2-2h5' },
+  { id: 'check-out', label: 'Things to check out', icon: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z M17 17l4 4' },
+] as const
+
+type NoteSection = typeof noteSections[number]['id']
+
 function WindowsSnapshotIcon() {
   return (
     <span className="d-inline-flex align-items-center" role="img"
@@ -229,6 +237,12 @@ async function loadWorkspaceCounts() {
 }
 
 function WindowsTopicsForUser({ userId }: { userId: string }) {
+  const [activeSection, setActiveSection] = useState<NoteSection>('topics')
+  const [bufferStatus, setBufferStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
+  const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
+  const handleBufferStatus = useCallback((count: number | null, hasError: boolean) => {
+    setBufferStatus({ count, hasError })
+  }, [])
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -243,6 +257,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
   const [addTopicOpen, setAddTopicOpen] = useState(false)
+  const [topicLabelsOpen, setTopicLabelsOpen] = useState(false)
   const [topicName, setTopicName] = useState('')
   const [newTopicCategory, setNewTopicCategory] = useState<string | null>(null)
   const [newTopicTags, setNewTopicTags] = useState<string[]>([])
@@ -442,6 +457,17 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
     refreshCounts()
   }, [selectedId, refreshCounts])
+  const sectionDirty: Record<NoteSection, boolean> = {
+    topics: dirty || classificationDirty || nameDirty || subtopicsDirty || labelsDirty || !!topicName || !!newTopicCategory
+      || newTopicTags.length > 0 || newTopicLabelDraft || newTopicRelevance !== null || newTopicOnHold || !!newTopicHoldComment,
+    buffer: bufferDirty,
+    'check-out': checkOutDirty,
+  }
+  const sectionError: Record<NoteSection, boolean> = {
+    topics: !!labels.loadError || (!loading && !!(error || websiteError || classificationsError || (!countsLoading && countsResult?.error))),
+    buffer: bufferStatus.hasError,
+    'check-out': !!checkOutLoadError,
+  }
 
   return (
     <div className="my-4">
@@ -458,19 +484,55 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         ))}
       </ToastContainer>
       <h1 className="mb-4">Note Keeping</h1>
+      <nav className="note-section-grid mb-4" aria-label="Note Keeping sections">
+        {noteSections.map(({ id, label, icon }) => (
+          <Button key={id} type="button" className="note-section-button"
+            variant={activeSection === id ? 'primary' : 'outline-secondary'}
+            aria-pressed={activeSection === id} aria-controls={`note-section-${id}`}
+            onClick={() => setActiveSection(id)}>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={icon} />
+            </svg>
+            <span>{label}</span>
+            {id === 'buffer' && bufferStatus.count !== null && bufferStatus.count > 0 && (
+              <span className="small">{bufferStatus.count} {bufferStatus.count === 1 ? 'note' : 'notes'} to sort</span>
+            )}
+            {sectionDirty[id] && <span className="small">Unsaved changes</span>}
+            {sectionError[id] && <span className="small">Load error</span>}
+          </Button>
+        ))}
+      </nav>
+      <div id="note-section-buffer" hidden={activeSection !== 'buffer'}>
       <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && topics.length > 0}
         revision={bufferRevision} workspaceDirty={dirty || classificationDirty || subtopicsDirty} workspaceBusy={busy || classificationBusy || subtopicsBusy}
-        onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess} />
-      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onSuccess={notifySuccess} />
-      <TopicLabelManager labels={labels} onDirtyChange={setLabelsDirty} />
+        onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess}
+        onStatusChange={handleBufferStatus} />
+      </div>
+      <div id="note-section-check-out" hidden={activeSection !== 'check-out'}>
+      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
+      </div>
+      <div id="note-section-topics" hidden={activeSection !== 'topics'}>
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
+        <div className="d-flex flex-wrap gap-2">
+        <Button type="button" variant="outline-secondary" aria-expanded={topicLabelsOpen} aria-controls="topic-label-management"
+          onClick={() => setTopicLabelsOpen((open) => !open)}>
+          {topicLabelsOpen ? 'Hide categories and tags' : 'Manage categories and tags'}
+          {labelsDirty && ' (unsaved changes)'}{labels.loadError && ' (load error)'}
+        </Button>
         <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || nameBusy || subtopicsBusy || topicSaving || labels.saving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
           if (canDiscard()) { setDirty(false); setClassificationDirty(false); setNameDirty(false); setSubtopicsDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
+        </div>
       </div>
       <p className="text-secondary">The computer icon marks topics in the last synced Windows app data, which may be out of date. Workspaces are saved separately.</p>
+      <Collapse in={topicLabelsOpen}>
+        <div id="topic-label-management">
+          <TopicLabelManager labels={labels} onDirtyChange={setLabelsDirty} />
+        </div>
+      </Collapse>
       {loading ? (
         <Spinner animation="border" role="status"><span className="visually-hidden">Loading topics...</span></Spinner>
       ) : (
@@ -646,6 +708,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         </>
       )}
       </section>
+      </div>
     </div>
   )
 }

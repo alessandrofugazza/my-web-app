@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
-import Collapse from 'react-bootstrap/Collapse'
 import Col from 'react-bootstrap/Col'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
@@ -16,7 +15,6 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
   labels: ReturnType<typeof useTopicLabels>
   onDirtyChange: (dirty: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
   const [drafts, setDrafts] = useState<Record<LabelKind, string>>({ category: '', tag: '' })
   const [editing, setEditing] = useState<{ kind: LabelKind; label: TopicLabel } | null>(null)
   const [editName, setEditName] = useState('')
@@ -32,14 +30,10 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
 
   return (
     <Card className="shadow-sm border-secondary mb-4">
-      <Card.Header className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <Card.Header>
         <h2 className="h5 mb-0">Manage categories and tags</h2>
-        <Button size="sm" variant="outline-secondary" aria-expanded={open} aria-controls="topic-label-management"
-          onClick={() => setOpen(!open)}>{open ? 'Collapse' : 'Expand'}</Button>
       </Card.Header>
       {labels.loadError && <Card.Body><Alert variant="danger" className="mb-0">{labels.loadError} Reload the page to try again.</Alert></Card.Body>}
-      <Collapse in={open}>
-        <div id="topic-label-management">
           <Card.Body>
             {labels.loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading categories and tags...</span></Spinner> : !labels.loadError && (
               <>
@@ -100,8 +94,6 @@ export default function TopicLabelManager({ labels, onDirtyChange }: {
               </>
             )}
           </Card.Body>
-        </div>
-      </Collapse>
       <ConfirmDeleteModal show={pendingDelete !== null}
         message={`Delete ${pendingDelete?.kind ?? 'item'} "${pendingDelete?.label.name ?? ''}"? Assigned items cannot be deleted.`}
         error={labels.error} busy={labels.saving || labels.loading} onCancel={() => { setPendingDelete(null); labels.setError(null) }}

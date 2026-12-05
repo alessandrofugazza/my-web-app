@@ -99,12 +99,12 @@ function EntryFields({ id, fields, categories, disabled, onChange, onManageCateg
   )
 }
 
-export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess }: {
+export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess, onLoadErrorChange }: {
   userId: string
   onDirtyChange: (dirty: boolean) => void
   onSuccess: (message: string) => void
+  onLoadErrorChange: (error: string | null) => void
 }) {
-  const [open, setOpen] = useState(false)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [categoryTarget, setCategoryTarget] = useState<'new' | 'edit'>('new')
   const [categories, setCategories] = useState<Category[]>([])
@@ -127,6 +127,7 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess }: {
     || (editingCategory !== null && categoryName !== editingCategory.name)
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onLoadErrorChange(loadError) }, [loadError, onLoadErrorChange])
 
   useEffect(() => {
     let active = true
@@ -240,13 +241,9 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess }: {
 
   return (
     <Card className="shadow-sm border-secondary mb-4">
-      <Card.Header className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <Card.Header>
         <h2 className="h5 mb-0">Things to check out</h2>
-        <Button size="sm" variant="outline-secondary" aria-expanded={open} aria-controls="things-to-check-out"
-          onClick={() => setOpen(!open)}>{open ? 'Collapse' : 'Expand'}</Button>
       </Card.Header>
-      <Collapse in={open}>
-        <div id="things-to-check-out">
           <Card.Body>
             {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading things to check out...</span></Spinner>
               : loadError ? <Alert variant="danger">{loadError} <Button size="sm" variant="outline-danger"
@@ -350,8 +347,6 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess }: {
                 </>
               )}
           </Card.Body>
-        </div>
-      </Collapse>
       <ConfirmDeleteModal show={pendingDelete !== null}
         message={pendingDelete?.kind === 'category'
           ? `Delete category "${pendingDelete.category.name}"? Categories assigned to entries cannot be deleted.`
