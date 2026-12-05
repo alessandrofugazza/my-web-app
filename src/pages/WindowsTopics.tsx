@@ -14,6 +14,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import TopicClassification from './TopicClassification'
+import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import { combineNoteTopics } from './noteTopics'
 import type { NoteTopic, WebsiteTopic } from './noteTopics'
@@ -77,6 +78,10 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
   const [topicName, setTopicName] = useState('')
+  const [newTopicCategory, setNewTopicCategory] = useState<string | null>(null)
+  const [newTopicTags, setNewTopicTags] = useState<string[]>([])
+  const [newTopicLabelDraft, setNewTopicLabelDraft] = useState(false)
+  const [newTopicLabelCreating, setNewTopicLabelCreating] = useState(false)
   const [topicSaving, setTopicSaving] = useState(false)
   const [topicSaveError, setTopicSaveError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -131,7 +136,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !classificationDirty && !labelsDirty && !topicName) return
+    if (!dirty && !bufferDirty && !classificationDirty && !labelsDirty && !topicName
+      && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -153,10 +159,11 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName])
+  }, [dirty, bufferDirty, classificationDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft])
 
   async function addWebsiteTopic(event: FormEvent) {
     event.preventDefault()
+    if (topicSaving || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating || websiteError) return
     const name = topicName.trim()
     if (!name || name.length > 200) {
       setTopicSaveError('Enter a topic name of up to 200 characters.')
@@ -164,22 +171,27 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     }
     setTopicSaving(true)
     setTopicSaveError(null)
-    const { data, error: saveError } = await supabase.from('website_note_topics')
-      .insert({ user_id: userId, name }).select('id, name')
-      .single().overrideTypes<WebsiteTopic, { merge: false }>()
+    const { data, error: saveError } = await supabase.rpc('website_create_classified_topic', {
+      p_name: name, p_category_id: newTopicCategory, p_tag_ids: newTopicTags,
+    })
     if (saveError) setTopicSaveError(`Could not add topic: ${saveError.message}`)
+    else if (!isJsonObject(data) || typeof data.id !== 'string' || typeof data.name !== 'string') {
+      setTopicSaveError('The topic may have been created, but the response was invalid. Refresh topics before retrying.')
+    }
     else {
+      const newTopic: WebsiteTopic = { id: data.id, name: data.name }
+      setTopicName('')
+      setNewTopicCategory(null)
+      setNewTopicTags([])
       try {
         setTopics(combineNoteTopics(
           topics.filter((item) => item.source === 'windows').map((item) => item.topic),
-          [...topics.filter((item) => item.source === 'website').map((item) => item.topic), data],
+          [...topics.filter((item) => item.source === 'website').map((item) => item.topic), newTopic],
         ))
-        setTopicName('')
         notifySuccess('Website topic added.')
       } catch (combineError) {
         setWebsiteError(combineError instanceof Error ? combineError.message : 'Could not combine topics.')
         setTopics([])
-        setTopicName('')
       }
     }
     setTopicSaving(false)
@@ -219,7 +231,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="topics-heading" className="h3 mb-0">Topics</h2>
-        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving} onClick={() => {
+        <Button variant="outline-primary" disabled={loading || busy || bufferBusy || classificationBusy || topicSaving || newTopicLabelDraft || newTopicLabelCreating} onClick={() => {
           if (canDiscard()) { setDirty(false); setClassificationDirty(false); setRevision((current) => current + 1); refreshBuffer() }
         }}>Refresh from database</Button>
       </div>
@@ -241,8 +253,14 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                     <Form.Control value={topicName} maxLength={200} disabled={topicSaving || !!websiteError}
                       onChange={(event) => setTopicName(event.target.value)} required />
                   </Form.Group>
+                  {labels.loading ? <p className="text-secondary">Loading categories and tags...</p> : !labels.loadError && (
+                    <TopicLabelFields idPrefix="create-topic" labels={labels} categoryId={newTopicCategory} tagIds={newTopicTags}
+                      disabled={topicSaving || !!websiteError} onCategoryChange={setNewTopicCategory} onTagsChange={setNewTopicTags}
+                      onDraftChange={setNewTopicLabelDraft} onCreatingChange={setNewTopicLabelCreating} />
+                  )}
+                  {newTopicLabelDraft && <p className="form-text">Add or clear the new label before creating the topic.</p>}
                   {topicSaveError && <Alert variant="danger">{topicSaveError}</Alert>}
-                  <Button type="submit" disabled={topicSaving || !!websiteError}>Add topic</Button>
+                  <Button type="submit" className="mt-3" disabled={topicSaving || !!websiteError || labels.loading || labels.saving || newTopicLabelDraft || newTopicLabelCreating}>Add topic</Button>
                 </Form>
                 {appState !== null && appState !== undefined && (
                   <details className="mb-3">
