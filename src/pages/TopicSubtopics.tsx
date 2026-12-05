@@ -8,7 +8,7 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
-import CommentText from '../components/CommentText'
+import { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
 
 interface Subtopic {
@@ -202,9 +202,9 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
                         <>
                           <strong className="text-break">{entry.title}</strong>
                           {entry.priority !== null && <div>Priority: {entry.priority}/5</div>}
-                          {entry.comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={entry.comment} /></div>}
+                          {entry.comment && <CommentBlock text={entry.comment} />}
                           {entry.on_hold && <div>On hold</div>}
-                          {entry.on_hold && entry.hold_comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Hold reason: <CommentText text={entry.hold_comment} /></div>}
+                          {entry.on_hold && entry.hold_comment && <CommentBlock label="Hold reason" text={entry.hold_comment} />}
                           <div className="d-flex gap-2 mt-2">
                             <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
                               onClick={() => { setEditing(entry); setEdit(entryFields(entry)); setError(null) }}>Edit</Button>

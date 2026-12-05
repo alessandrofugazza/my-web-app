@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
+import Badge from 'react-bootstrap/Badge'
 import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
-import CommentText from '../components/CommentText'
+import CommentText, { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
 import { emptyResourceFields, resourceValues, topicCheckOutValues } from './resourceFields'
 import type { ResourceFields } from './resourceFields'
@@ -25,6 +26,7 @@ interface Entry {
   resource_comment: string | null
   resource_relevance: number | null
   resource_link: string | null
+  resource_up_next: boolean
 }
 
 const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: string }[] = [
@@ -34,7 +36,7 @@ const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: st
 ]
 
 const emptyDrafts: Record<Section, string> = { buffer: '', learn: '', sources: '', check_out: '' }
-const columns = 'id, topic_id, section, content, revision, created_at, last_edited_at, resource_comment, resource_relevance, resource_link'
+const columns = 'id, topic_id, section, content, revision, created_at, last_edited_at, resource_comment, resource_relevance, resource_link, resource_up_next'
 
 function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }: {
   id: string
@@ -190,6 +192,27 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     setSaving(false)
   }
 
+  async function setUpNext(entry: Entry) {
+    setSaving(true)
+    setError(null)
+    const { data, error: saveError } = await supabase.rpc('website_set_resource_up_next', {
+      p_entry_id: entry.id, p_revision: entry.revision, p_up_next: !entry.resource_up_next,
+    }).select(columns).overrideTypes<Entry[], { merge: false }>()
+    if (saveError) setError(`Could not update Up next: ${saveError.message}`)
+    else if (!Array.isArray(data) || !data.some((item) => item.id === entry.id)) {
+      setError('Could not confirm the Up next change. Reload the page before trying again.')
+    } else {
+      setEntries((current) => current.map((item) => {
+        const updated = data.find((row) => row.id === item.id) ?? item
+        return !entry.resource_up_next && updated.section === 'sources'
+          ? { ...updated, resource_up_next: updated.id === entry.id }
+          : updated
+      }))
+      onSuccess(entry.resource_up_next ? 'Up next cleared.' : 'Resource marked as Up next.')
+    }
+    setSaving(false)
+  }
+
   async function deleteEntry() {
     if (!pendingDelete) return
     setSaving(true)
@@ -285,7 +308,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                         <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>
                           {section.id !== 'learn' ? <strong><CommentText text={entry.content} /></strong> : <CommentText text={entry.content} />}
                         </div>
-                        {entry.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={entry.resource_comment} /></div>}
+                        {section.id === 'sources' && entry.resource_up_next && <Badge bg="primary" className="mt-1">Up next</Badge>}
+                        {entry.resource_comment && <CommentBlock text={entry.resource_comment} />}
                         {entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
                         {entry.resource_link && (
                           <div className="text-break">Link: {resourceValues({ comment: '', relevance: '', link: entry.resource_link }).error
@@ -297,6 +321,12 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                           {section.id === 'sources' && <> · Last edited: {entry.last_edited_at ? new Date(entry.last_edited_at).toLocaleString() : 'Not recorded'}</>}
                         </div>
                         <div className="d-flex flex-wrap gap-2 mt-2">
+                          {section.id === 'sources' && <Button size="sm"
+                            variant={entry.resource_up_next ? 'primary' : 'outline-primary'}
+                            aria-pressed={entry.resource_up_next} disabled={saving || editing !== null}
+                            onClick={() => void setUpNext(entry)}>
+                            {entry.resource_up_next ? 'Clear Up next' : 'Mark as Up next'}
+                          </Button>}
                           <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
                             onClick={() => {
                               setEditing(entry)

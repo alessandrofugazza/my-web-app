@@ -8,7 +8,7 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
-import CommentText from '../components/CommentText'
+import CommentText, { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
 import type { NoteTopic } from './noteTopics'
 
@@ -185,7 +185,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
                         ) : (
                           <>
                             <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}><CommentText text={note.content} /></div>
-                            {note.resource_comment && <div className="text-break mt-1" style={{ whiteSpace: 'pre-wrap' }}>Comment: <CommentText text={note.resource_comment} /></div>}
+                            {note.resource_comment && <CommentBlock text={note.resource_comment} />}
                             {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
                             {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
                             <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}

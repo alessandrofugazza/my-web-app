@@ -17,7 +17,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206020000_windows_topic_deletion.sql` and
 `supabase/migrations/20261206030000_windows_topic_detachment.sql` and
 `supabase/migrations/20261206040000_things_to_check_out.sql` and
-`supabase/migrations/20261206050000_topic_check_out.sql` once in
+`supabase/migrations/20261206050000_topic_check_out.sql` and
+`supabase/migrations/20261206060000_resource_up_next.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -61,6 +62,7 @@ the information icon opens its ID and read-only Windows data.
 Comments support pasted web links, including linked text copied from a web page.
 Copied links are stored as `[label](https://...)`; plain HTTP(S) URLs also become
 clickable. Link previews are available while editing, and links open in a new tab.
+Multiline comments appear in an indented block with the label above the text.
 Each topic can also have a relevance from 1 to 5 and an on-hold status with an
 optional reason, including when creating a website topic. The reason is retained
 when the hold is turned off.
@@ -97,6 +99,9 @@ its workspace. Website workspaces
 are not synchronized into the Windows application. Successful saves, moves,
 deletions, and refreshes show a confirmation toast; errors remain visible.
 Resources have a title, optional comment, relevance (1–5), and HTTP(S) link.
+Mark one resource per topic as **Up next**; selecting another replaces it.
+You can clear the selection. Deleting the resource or moving it to the buffer
+also clears it. This selection is saved privately to your account.
 Added and last-edited times are shown; editing history for older entries is not
 available. Resource details stay with entries moved through the buffer and are
 added as text when moving them to a notepad.

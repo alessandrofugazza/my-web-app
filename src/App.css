@@ -91,6 +91,17 @@
   scroll-margin-top: 1rem;
 }
 
+.entry-comment {
+  border-inline-start: 2px solid var(--bs-border-color);
+  padding-inline-start: 0.75rem;
+}
+
+.entry-comment-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .todo-completing {
     animation: todo-completion-fade 1.2s ease forwards;

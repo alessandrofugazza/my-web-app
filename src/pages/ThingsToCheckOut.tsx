@@ -9,7 +9,7 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
-import CommentText from '../components/CommentText'
+import { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
 import { checkOutValues, emptyCheckOutFields } from './checkOutFields'
 import type { CheckOutFields } from './checkOutFields'
@@ -330,7 +330,7 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess, onL
                               <strong className="text-break">{entry.title}</strong>
                               <div>Category: {categories.find((category) => category.id === entry.category_id)?.name ?? 'Unavailable category'}</div>
                               {entry.priority !== null && <div>Priority: {entry.priority}/5</div>}
-                              {entry.comment && <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}>Details: <CommentText text={entry.comment} /></div>}
+                              {entry.comment && <CommentBlock label="Details" text={entry.comment} />}
                               {entry.link && <div className="text-break">Link: <a href={entry.link} target="_blank" rel="noopener noreferrer">{entry.link}</a></div>}
                               <div className="d-flex gap-2 mt-2">
                                 <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}

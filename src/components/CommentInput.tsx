@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Form from 'react-bootstrap/Form'
 import Alert from 'react-bootstrap/Alert'
-import CommentText from './CommentText'
+import { CommentBlock } from './CommentText'
 import { commentParts, linkedClipboardText } from './commentLinks'
 
 export default function CommentInput({ value, onChange, disabled, maxLength, rows = 2, id, placeholder, 'aria-label': ariaLabel }: {
@@ -40,9 +40,7 @@ export default function CommentInput({ value, onChange, disabled, maxLength, row
         }} />
       {pasteError && <Alert variant="warning" className="mt-2 py-2">{pasteError}</Alert>}
       {commentParts(value).some((part) => part.href) && (
-        <div className="small text-break mt-2" style={{ whiteSpace: 'pre-wrap' }}>
-          <span className="text-secondary">Link preview: </span><CommentText text={value} />
-        </div>
+        <div className="small"><CommentBlock label="Link preview" text={value} /></div>
       )}
     </>
   )
