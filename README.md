@@ -15,7 +15,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206000000_delete_website_note_topics.sql` and
 `supabase/migrations/20261206010000_topic_workspace_counts.sql` and
 `supabase/migrations/20261206020000_windows_topic_deletion.sql` and
-`supabase/migrations/20261206030000_windows_topic_detachment.sql` once in
+`supabase/migrations/20261206030000_windows_topic_detachment.sql` and
+`supabase/migrations/20261206040000_things_to_check_out.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -54,6 +55,10 @@ when the hold is turned off.
 Each topic also has a separate subtopics-to-learn list, with optional priority
 (1–5), comment, and on-hold status with an optional reason. Hold reasons are
 retained when the hold is turned off.
+The collapsible **Things to check out** section is separate from topics. Add
+entries with a title, a required category, and optional priority (1–5),
+details, and HTTP(S) link. Create, rename, and delete its own categories;
+assigned categories cannot be deleted. Entries remain until deleted.
 
 The collapsible notes buffer at the top is shared across topics and warns when
 notes need sorting. Add, edit, or delete notes, then choose a topic and move each

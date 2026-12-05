@@ -21,6 +21,7 @@ import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import TopicStatusFields from './TopicStatusFields'
 import TopicSubtopics from './TopicSubtopics'
+import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
 import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
 import { combineNoteTopics, filterNoteTopics, renameWebsiteTopic } from './noteTopics'
@@ -258,6 +259,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [nameDirty, setNameDirty] = useState(false)
   const [subtopicsDirty, setSubtopicsDirty] = useState(false)
   const [labelsDirty, setLabelsDirty] = useState(false)
+  const [checkOutDirty, setCheckOutDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [bufferBusy, setBufferBusy] = useState(false)
   const [classificationBusy, setClassificationBusy] = useState(false)
@@ -333,7 +335,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !classificationDirty && !nameDirty && !subtopicsDirty && !labelsDirty && !topicName
+    if (!dirty && !bufferDirty && !classificationDirty && !nameDirty && !subtopicsDirty && !labelsDirty && !checkOutDirty && !topicName
       && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft
       && newTopicRelevance === null && !newTopicOnHold && !newTopicHoldComment) return
     function warn(event: BeforeUnloadEvent) {
@@ -347,7 +349,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
       const destination = new URL(link.href)
       if (destination.origin === window.location.origin && destination.pathname !== window.location.pathname
-        && !window.confirm('Discard unsaved topic changes?')) {
+        && !window.confirm('Discard unsaved Note Keeping changes?')) {
         event.preventDefault()
       }
     }
@@ -357,7 +359,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, classificationDirty, nameDirty, subtopicsDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
+  }, [dirty, bufferDirty, classificationDirty, nameDirty, subtopicsDirty, labelsDirty, checkOutDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
     newTopicRelevance, newTopicOnHold, newTopicHoldComment])
 
   async function addWebsiteTopic(event: FormEvent) {
@@ -459,6 +461,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && topics.length > 0}
         revision={bufferRevision} workspaceDirty={dirty || classificationDirty || subtopicsDirty} workspaceBusy={busy || classificationBusy || subtopicsBusy}
         onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess} />
+      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onSuccess={notifySuccess} />
       <TopicLabelManager labels={labels} onDirtyChange={setLabelsDirty} />
       <section aria-labelledby="topics-heading">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
