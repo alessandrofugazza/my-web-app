@@ -15,6 +15,7 @@ import SmokingRecovery from './pages/SmokingRecovery'
 import ExtensionData from './pages/ExtensionData'
 import TodoList from './pages/TodoList'
 import WindowsTopics from './pages/WindowsTopics'
+import Life from './pages/Life'
 
 function App() {
   return (
@@ -85,6 +86,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <WindowsTopics />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/life"
+              element={
+                <ProtectedRoute>
+                  <Life />
                 </ProtectedRoute>
               }
             />

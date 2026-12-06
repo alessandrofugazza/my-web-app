@@ -1,0 +1,302 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import Alert from 'react-bootstrap/Alert'
+import Badge from 'react-bootstrap/Badge'
+import Button from 'react-bootstrap/Button'
+import Card from 'react-bootstrap/Card'
+import Form from 'react-bootstrap/Form'
+import ListGroup from 'react-bootstrap/ListGroup'
+import Spinner from 'react-bootstrap/Spinner'
+import { useAuth } from '../AuthContext'
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
+import { supabase } from '../supabase'
+import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
+import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
+
+interface LifeTodo {
+  id: string
+  title: string
+  section: LifeTodoSection
+  priority: number | null
+  is_priority: boolean
+  on_hold: boolean
+  completed: boolean
+  revision: string
+}
+
+const columns = 'id, title, section, priority, is_priority, on_hold, completed, revision'
+
+function fieldsFor(todo: LifeTodo): LifeTodoFields {
+  return {
+    title: todo.title, section: todo.section, priority: todo.priority?.toString() ?? '',
+    isPriority: todo.is_priority, onHold: todo.on_hold,
+  }
+}
+
+function ActionFields({ id, fields, disabled, editing, allowUnsorted, onChange }: {
+  id: string
+  fields: LifeTodoFields
+  disabled: boolean
+  editing: boolean
+  allowUnsorted: boolean
+  onChange: (fields: LifeTodoFields) => void
+}) {
+  return (
+    <>
+      <Form.Group controlId={`${id}-title`}>
+        <Form.Label>Action</Form.Label>
+        <Form.Control required maxLength={200} value={fields.title} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, title: event.target.value })} />
+      </Form.Group>
+      {editing && <Form.Group controlId={`${id}-section`} className="mt-2">
+        <Form.Label>Move to section</Form.Label>
+        <Form.Select value={fields.section} disabled={disabled}
+          onChange={(event) => {
+            const section = lifeTodoSections.find(({ id: sectionId }) => sectionId === event.target.value)
+            if (section) onChange({ ...fields, section: section.id })
+          }}>
+          {lifeTodoSections.filter(({ id: sectionId }) => sectionId !== 'unsorted' || allowUnsorted)
+            .map(({ id: sectionId, label }) => <option key={sectionId} value={sectionId}>{label}</option>)}
+        </Form.Select>
+      </Form.Group>}
+      <Form.Group controlId={`${id}-rating`} className="mt-2">
+        <Form.Label>Priority rating (optional)</Form.Label>
+        <Form.Select value={fields.priority} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, priority: event.target.value })}>
+          <option value="">Not set</option>
+          {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating}</option>)}
+        </Form.Select>
+      </Form.Group>
+      <Form.Check id={`${id}-priority`} className="mt-2" label="Mark as priority" checked={fields.isPriority}
+        disabled={disabled} onChange={(event) => onChange({ ...fields, isPriority: event.target.checked })} />
+      <Form.Check id={`${id}-hold`} label="On hold" checked={fields.onHold}
+        disabled={disabled} onChange={(event) => onChange({ ...fields, onHold: event.target.checked })} />
+    </>
+  )
+}
+
+function LifeTodos({ userId }: { userId: string }) {
+  const [todos, setTodos] = useState<LifeTodo[]>([])
+  const [section, setSection] = useState<LifeTodoSection>('effort')
+  const [drafts, setDrafts] = useState<Record<LifeTodoSection, LifeTodoFields>>({
+    effort: emptyLifeTodoFields('effort'),
+    menial: emptyLifeTodoFields('menial'),
+    'no hurry': emptyLifeTodoFields('no hurry'),
+    unsorted: emptyLifeTodoFields('unsorted'),
+  })
+  const [editing, setEditing] = useState<LifeTodo | null>(null)
+  const [edit, setEdit] = useState<LifeTodoFields>(emptyLifeTodoFields('effort'))
+  const [pendingDelete, setPendingDelete] = useState<LifeTodo | null>(null)
+  const [version, setVersion] = useState(0)
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const loading = version !== loadedVersion
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const rows: LifeTodo[] = []
+      while (true) {
+        const { data, error: queryError, count } = await supabase.from('life_todos')
+          .select(columns, { count: 'exact' }).eq('user_id', userId)
+          .order('created_at', { ascending: false }).order('id')
+          .range(rows.length, rows.length + 999).overrideTypes<LifeTodo[], { merge: false }>()
+        if (!active) return
+        if (queryError || count === null || (data.length === 0 && rows.length < count)) {
+          setLoadError(`Could not load Life actions: ${queryError?.message ?? 'Could not retrieve all actions.'}`)
+          setLoadedVersion(version)
+          return
+        }
+        rows.push(...data)
+        if (rows.length >= count) break
+      }
+      setTodos(rows)
+      setLoadError(null)
+      setLoadedVersion(version)
+    }
+    void load()
+    return () => { active = false }
+  }, [userId, version])
+
+  async function save(event: FormEvent, fields: LifeTodoFields, todo?: LifeTodo) {
+    event.preventDefault()
+    const validated = lifeTodoValues(fields)
+    if (validated.error) { setError(validated.error); return }
+    setSaving(true)
+    setError(null)
+    setSuccess(null)
+    const result = todo
+      ? await supabase.from('life_todos').update(validated.values)
+        .eq('user_id', userId).eq('id', todo.id).eq('revision', todo.revision)
+        .select(columns).maybeSingle().overrideTypes<LifeTodo | null, { merge: false }>()
+      : await supabase.from('life_todos').insert({ ...validated.values, user_id: userId })
+        .select(columns).single().overrideTypes<LifeTodo, { merge: false }>()
+    if (result.error) setError(`Could not save action: ${result.error.message}`)
+    else if (!result.data) setError('This action changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      const saved = result.data
+      setTodos((current) => todo ? current.map((item) => item.id === todo.id ? saved : item) : [saved, ...current])
+      if (todo) {
+        setEditing(null)
+        setSection(saved.section)
+      } else {
+        setDrafts((current) => ({ ...current, [saved.section]: emptyLifeTodoFields(saved.section) }))
+      }
+      setSuccess(todo ? 'Action updated.' : 'Action added.')
+    }
+    setSaving(false)
+  }
+
+  async function toggle(todo: LifeTodo, field: 'completed' | 'is_priority' | 'on_hold') {
+    setSaving(true)
+    setError(null)
+    setSuccess(null)
+    const result = await supabase.from('life_todos').update({ [field]: !todo[field] })
+      .eq('user_id', userId).eq('id', todo.id).eq('revision', todo.revision)
+      .select(columns).maybeSingle().overrideTypes<LifeTodo | null, { merge: false }>()
+    if (result.error) setError(`Could not update action: ${result.error.message}`)
+    else if (!result.data) setError('This action changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      const saved = result.data
+      setTodos((current) => current.map((item) => item.id === todo.id ? saved : item))
+      setSuccess('Action updated.')
+    }
+    setSaving(false)
+  }
+
+  async function remove() {
+    if (!pendingDelete) return
+    setSaving(true)
+    setError(null)
+    const result = await supabase.from('life_todos').delete()
+      .eq('user_id', userId).eq('id', pendingDelete.id).eq('revision', pendingDelete.revision).select('id').maybeSingle()
+    if (result.error) setError(`Could not delete action: ${result.error.message}`)
+    else if (!result.data) setError('This action changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      setTodos((current) => current.filter((item) => item.id !== pendingDelete.id))
+      if (pendingDelete.section === 'unsorted' && !todos.some((item) => item.section === 'unsorted' && item.id !== pendingDelete.id)) {
+        setSection('effort')
+      }
+      setPendingDelete(null)
+      setSuccess('Action deleted.')
+    }
+    setSaving(false)
+  }
+
+  function renderList(items: LifeTodo[]) {
+    return (
+      <ListGroup>
+        {items.map((todo) => (
+          <ListGroup.Item key={todo.id}>
+            {editing?.id === todo.id ? (
+              <Form onSubmit={(event) => void save(event, edit, todo)}>
+                <ActionFields id={`edit-life-${todo.id}`} fields={edit} disabled={saving} editing
+                  allowUnsorted={todo.section === 'unsorted'} onChange={setEdit} />
+                <div className="d-flex gap-2 mt-2">
+                  <Button type="submit" size="sm" disabled={saving}>Save</Button>
+                  <Button type="button" size="sm" variant="outline-secondary" disabled={saving}
+                    onClick={() => { setEditing(null); setError(null) }}>Cancel</Button>
+                </div>
+              </Form>
+            ) : (
+              <>
+                <Form.Check id={`life-completed-${todo.id}`} label={todo.title} checked={todo.completed}
+                  disabled={saving || editing !== null} onChange={() => void toggle(todo, 'completed')} />
+                <div className="d-flex flex-wrap gap-2 mt-2">
+                  {todo.priority !== null && <Badge bg="secondary">Rating: {todo.priority}/5</Badge>}
+                  {todo.is_priority && <Badge bg="warning" text="dark">Priority</Badge>}
+                  {todo.on_hold && <Badge bg="secondary">On hold</Badge>}
+                </div>
+                <div className="d-flex flex-wrap gap-2 mt-2">
+                  <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
+                    aria-label={`${todo.is_priority ? 'Unmark priority' : 'Mark priority'}: ${todo.title}`}
+                    onClick={() => void toggle(todo, 'is_priority')}>{todo.is_priority ? 'Remove priority' : 'Mark priority'}</Button>
+                  <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
+                    aria-label={`${todo.on_hold ? 'Remove hold' : 'Put on hold'}: ${todo.title}`}
+                    onClick={() => void toggle(todo, 'on_hold')}>{todo.on_hold ? 'Remove hold' : 'Put on hold'}</Button>
+                  <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
+                    aria-label={`Edit action: ${todo.title}`}
+                    onClick={() => { setEditing(todo); setEdit(fieldsFor(todo)); setError(null); setSuccess(null) }}>Edit</Button>
+                  <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
+                    aria-label={`Delete action: ${todo.title}`}
+                    onClick={() => { setPendingDelete(todo); setError(null); setSuccess(null) }}>Delete</Button>
+                </div>
+              </>
+            )}
+          </ListGroup.Item>
+        ))}
+      </ListGroup>
+    )
+  }
+
+  const remaining = todos.filter((todo) => !todo.completed)
+  const sectionTodos = todos.filter((todo) => todo.section === section)
+  const sectionRemaining = sectionTodos.filter((todo) => !todo.completed)
+  const completed = sectionTodos.filter((todo) => todo.completed)
+  const sectionLabel = lifeTodoSections.find((item) => item.id === section)?.label
+  return (
+    <>
+      <h1 className="mb-4">Life</h1>
+      <nav className="note-section-grid life-section-grid mb-4" aria-label="Life sections">
+        <Button type="button" className="note-section-button" variant="primary" aria-pressed="true" aria-controls="life-section-todo">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5h16M4 12h16M4 19h16 M2 5h.01M2 12h.01M2 19h.01" />
+          </svg>
+          <span>To do</span>
+          {!loading && !loadError && remaining.length > 0 && <span className="small">{remaining.length} remaining</span>}
+          {loadError && <span className="small">Load error</span>}
+        </Button>
+      </nav>
+      <Card id="life-section-todo" className="shadow-sm border-secondary mb-4">
+        <Card.Header><h2 className="h5 mb-0">To do</h2></Card.Header>
+        <Card.Body>
+          {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading actions...</span></Spinner>
+            : loadError ? <Alert variant="danger" role="alert">{loadError}{' '}
+              <Button size="sm" variant="outline-danger" onClick={() => setVersion((current) => current + 1)}>Retry</Button>
+            </Alert> : (
+              <>
+                {error && !pendingDelete && <Alert variant="danger" role="alert" dismissible onClose={() => setError(null)}>{error}</Alert>}
+                {success && <Alert variant="success" role="status" dismissible onClose={() => setSuccess(null)}>{success}</Alert>}
+                <nav aria-label="To do sections" className="d-flex flex-wrap gap-2 mb-4">
+                  {lifeTodoSections.filter(({ id }) => id !== 'unsorted' || todos.some((todo) => todo.section === 'unsorted'))
+                    .map(({ id, label }) => (
+                      <Button key={id} type="button" variant={section === id ? 'primary' : 'outline-secondary'}
+                        aria-pressed={section === id} aria-controls="life-todo-section"
+                        disabled={saving || editing !== null}
+                        onClick={() => { setSection(id); setError(null); setSuccess(null) }}>
+                        {label} ({todos.filter((todo) => todo.section === id && !todo.completed).length})
+                      </Button>
+                    ))}
+                </nav>
+                <section id="life-todo-section" aria-labelledby="life-todo-section-heading">
+                <h3 id="life-todo-section-heading" className="h5">{sectionLabel}</h3>
+                {section === 'unsorted' ? <p className="text-secondary">Edit an action to move it to a section.</p> : (
+                  <Form onSubmit={(event) => void save(event, drafts[section])} className="mb-4">
+                    <h4 className="h6">Add an action</h4>
+                    <ActionFields id="new-life" fields={drafts[section]} disabled={saving} editing={false} allowUnsorted={false}
+                      onChange={(fields) => setDrafts((current) => ({ ...current, [section]: fields }))} />
+                    <Button type="submit" className="mt-3" disabled={saving || editing !== null}>Add action</Button>
+                  </Form>
+                )}
+                <h4 className="h6">Actions to do</h4>
+                {sectionRemaining.length ? renderList(sectionRemaining) : <p className="text-secondary">No actions to do in this section yet.</p>}
+                {completed.length > 0 && <div className="mt-4"><h4 className="h6">Completed</h4>{renderList(completed)}</div>}
+                </section>
+              </>
+            )}
+        </Card.Body>
+      </Card>
+      <ConfirmDeleteModal show={pendingDelete !== null} message={`Permanently delete "${pendingDelete?.title ?? ''}"?`}
+        error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void remove()} />
+    </>
+  )
+}
+
+export default function Life() {
+  const { session } = useAuth()
+  return session ? <LifeTodos key={session.user.id} userId={session.user.id} /> : null
+}
