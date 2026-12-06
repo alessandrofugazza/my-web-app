@@ -16,6 +16,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import NoteLists from './NoteLists'
+import NoteProjects from './NoteProjects'
 import TopicClassification from './TopicClassification'
 import TopicCountIcons, { TopicSectionNavigation } from './TopicCountIcons'
 import TopicDeleteModal from './TopicDeleteModal'
@@ -38,6 +39,7 @@ const noteSections = [
   { id: 'topics', label: 'Topics', icon: 'M3 5h7l2 2h9v12H3z' },
   { id: 'buffer', label: 'Notes buffer', icon: 'M4 4h16v16H4z M4 14h5l2 2h2l2-2h5' },
   { id: 'lists', label: 'Lists', icon: 'M4 5h16M4 12h16M4 19h16 M2 5h.01M2 12h.01M2 19h.01' },
+  { id: 'projects', label: 'Projects', icon: 'M3 7h7l2 2h9v11H3z M3 7V4h7l2 2' },
   { id: 'check-out', label: 'Things to check out', icon: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z M17 17l4 4' },
 ] as const
 
@@ -260,12 +262,17 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [bufferStatus, setBufferStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsStatus, setListsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsDirty, setListsDirty] = useState(false)
+  const [projectsStatus, setProjectsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
+  const [projectsDirty, setProjectsDirty] = useState(false)
   const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
   const handleBufferStatus = useCallback((count: number | null, hasError: boolean) => {
     setBufferStatus({ count, hasError })
   }, [])
   const handleListsStatus = useCallback((count: number | null, hasError: boolean) => {
     setListsStatus({ count, hasError })
+  }, [])
+  const handleProjectsStatus = useCallback((count: number | null, hasError: boolean) => {
+    setProjectsStatus({ count, hasError })
   }, [])
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
@@ -486,16 +493,19 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       || newTopicTags.length > 0 || newTopicLabelDraft || newTopicRelevance !== null || newTopicOnHold || !!newTopicHoldComment,
     buffer: bufferDirty,
     lists: listsDirty,
+    projects: projectsDirty,
     'check-out': checkOutDirty,
   }
   const sectionError: Record<NoteSection, boolean> = {
     topics: !!labels.loadError || (!loading && !!(error || websiteError || classificationsError || (!countsLoading && countsResult?.error))),
     buffer: bufferStatus.hasError,
     lists: listsStatus.hasError,
+    projects: projectsStatus.hasError,
     'check-out': !!checkOutLoadError,
   }
   const bufferHasNotes = bufferStatus.count !== null && bufferStatus.count > 0
   const hasLists = listsStatus.count !== null && listsStatus.count > 0
+  const hasProjects = projectsStatus.count !== null && projectsStatus.count > 0
 
   return (
     <div className="my-4">
@@ -514,7 +524,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <h1 className="mb-4">Note Keeping</h1>
       <nav className="note-section-grid mb-4" aria-label="Note Keeping sections">
         {noteSections.map(({ id, label, icon }) => (
-          <Button key={id} type="button" className={`note-section-button${(id === 'buffer' && bufferHasNotes) || (id === 'lists' && hasLists) ? ' note-section-has-notes' : ''}`}
+          <Button key={id} type="button" className={`note-section-button${(id === 'buffer' && bufferHasNotes) || (id === 'lists' && hasLists) || (id === 'projects' && hasProjects) ? ' note-section-has-notes' : ''}`}
             variant={activeSection === id ? 'primary' : 'outline-secondary'}
             aria-pressed={activeSection === id} aria-controls={`note-section-${id}`}
             onClick={() => setActiveSection(id)}>
@@ -528,6 +538,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             )}
             {id === 'lists' && hasLists && (
               <span className="small">{listsStatus.count} {listsStatus.count === 1 ? 'list' : 'lists'}</span>
+            )}
+            {id === 'projects' && hasProjects && (
+              <span className="small">{projectsStatus.count} {projectsStatus.count === 1 ? 'project' : 'projects'}</span>
             )}
             {sectionDirty[id] && <span className="small">Unsaved changes</span>}
             {sectionError[id] && <span className="small">Load error</span>}
@@ -544,6 +557,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       </div>
       <div id="note-section-lists" hidden={activeSection !== 'lists'}>
       <NoteLists userId={userId} onDirtyChange={setListsDirty} onSuccess={notifySuccess} onStatusChange={handleListsStatus} />
+      </div>
+      <div id="note-section-projects" hidden={activeSection !== 'projects'}>
+      <NoteProjects userId={userId} onDirtyChange={setProjectsDirty} onSuccess={notifySuccess} onStatusChange={handleProjectsStatus} />
       </div>
       <div id="note-section-topics" hidden={activeSection !== 'topics'}>
       <section aria-labelledby="topics-heading">
