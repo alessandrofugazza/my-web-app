@@ -6,6 +6,7 @@ export interface TodoTask {
   id: string
   title: string
   notes: string | null
+  is_important: boolean
   complexity: number | null
   priority: number | null
   status: TodoStatus

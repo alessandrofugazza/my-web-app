@@ -12,10 +12,12 @@ function matchesRating(value: number | null, filter: TodoRatingFilter) {
   return value === Number(filter)
 }
 
-export function filterTasksByRatings(
+export function filterTasks(
   tasks: TodoTask[],
   priority: TodoRatingFilter,
   complexity: TodoRatingFilter,
+  importantOnly: boolean,
 ): TodoTask[] {
-  return tasks.filter((task) => matchesRating(task.priority, priority) && matchesRating(task.complexity, complexity))
+  return tasks.filter((task) => matchesRating(task.priority, priority) && matchesRating(task.complexity, complexity)
+    && (!importantOnly || task.is_important))
 }

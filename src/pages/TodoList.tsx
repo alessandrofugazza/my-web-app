@@ -13,7 +13,7 @@ import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
-import { filterTasksByRatings, isTodoRatingFilter } from './todoFilter'
+import { filterTasks, isTodoRatingFilter } from './todoFilter'
 import type { TodoRatingFilter } from './todoFilter'
 import { sortTasks } from './todoSort'
 import { getTodoStats } from './todoStats'
@@ -30,7 +30,7 @@ const fields = [
   { value: 'status', label: 'Status' },
 ] satisfies { value: TodoSortField; label: string }[]
 
-const columns = 'id, title, notes, complexity, priority, status, created_at'
+const columns = 'id, title, notes, is_important, complexity, priority, status, created_at'
 const completionDelayMs = 1200
 type TodoListType = 'regular' | 'daily'
 
@@ -127,17 +127,20 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [confirmReset, setConfirmReset] = useState(false)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
+  const [important, setImportant] = useState(false)
   const [complexity, setComplexity] = useState('')
   const [priority, setPriority] = useState('')
   const [editing, setEditing] = useState<TodoTask | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editNotes, setEditNotes] = useState('')
+  const [editImportant, setEditImportant] = useState(false)
   const [editComplexity, setEditComplexity] = useState('')
   const [editPriority, setEditPriority] = useState('')
   const [sortField, setSortField] = useState<TodoSortField>('created_at')
   const [direction, setDirection] = useState<SortDirection>('asc')
   const [priorityFilter, setPriorityFilter] = useState<TodoRatingFilter>('all')
   const [complexityFilter, setComplexityFilter] = useState<TodoRatingFilter>('all')
+  const [importantOnly, setImportantOnly] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -171,6 +174,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       list_type: listType,
       title: title.trim(),
       notes: notes.trim() || null,
+      is_important: important,
       complexity: complexity ? Number(complexity) : null,
       priority: priority ? Number(priority) : null,
     }).select(columns).single()
@@ -180,13 +184,14 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       setTasks((current) => [...current, data])
       setTitle('')
       setNotes('')
+      setImportant(false)
       setComplexity('')
       setPriority('')
     }
     setSaving(false)
   }
 
-  async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'complexity' | 'priority' | 'status'>>) {
+  async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'is_important' | 'complexity' | 'priority' | 'status'>>) {
     setSaving(true)
     setError(null)
     setSuccess(null)
@@ -311,6 +316,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     setEditing(task)
     setEditTitle(task.title)
     setEditNotes(task.notes ?? '')
+    setEditImportant(task.is_important)
     setEditComplexity(task.complexity?.toString() ?? '')
     setEditPriority(task.priority?.toString() ?? '')
     setError(null)
@@ -326,6 +332,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     const saved = await updateTask(editing.id, {
       title: editTitle.trim(),
       notes: editNotes.trim() || null,
+      is_important: editImportant,
       complexity: editComplexity ? Number(editComplexity) : null,
       priority: editPriority ? Number(editPriority) : null,
     })
@@ -369,7 +376,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   }
 
   const stats = getTodoStats(tasks)
-  const sortedTasks = filterTasksByRatings(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter)
+  const sortedTasks = filterTasks(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter, importantOnly)
+  const importantCount = tasks.filter((task) => task.is_important).length
   const remainingTasks = sortedTasks.filter((task) => task.status !== 'done')
   const completedTasks = sortedTasks.filter((task) => task.status === 'done')
   const subtasksByTask = new Map<string, TodoSubtask[]>()
@@ -391,7 +399,20 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
           <ListGroup.Item key={task.id} className={completing ? 'todo-completing' : undefined}>
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div className="text-break">
-                <strong>{task.title}</strong>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <strong>{task.title}</strong>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={task.is_important ? 'warning' : 'outline-secondary'}
+                    aria-label={`Important: ${task.title}`}
+                    aria-pressed={task.is_important}
+                    disabled={saving || completing}
+                    onClick={() => void updateTask(task.id, { is_important: !task.is_important })}
+                  >
+                    <span aria-hidden="true">{task.is_important ? '★' : '☆'}</span> Important
+                  </Button>
+                </div>
                 {task.notes && <div className="mt-1" style={{ whiteSpace: 'pre-wrap' }}>{task.notes}</div>}
                 <div className="text-secondary small">
                   Added {new Date(task.created_at).toLocaleString()} · Complexity: {task.complexity ?? 'TBD'} · Priority: {task.priority ?? 'TBD'}
@@ -483,6 +504,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
               <Form.Label>Notes (optional)</Form.Label>
               <Form.Control as="textarea" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
             </Form.Group>
+            <Form.Check id={`${listType}-todo-important`} className="mb-3" label="Important"
+              checked={important} onChange={(event) => setImportant(event.target.checked)} />
             <Row className="g-3 align-items-end">
               <Col sm={6} md={4}>
                 <RatingSlider id={`${listType}-todo-complexity`} label="Complexity" value={complexity} onChange={setComplexity} />
@@ -517,7 +540,14 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       )}
 
       <Card className="shadow-sm border-secondary">
-        <Card.Header><h2 className="h5 mb-0">Tasks</h2></Card.Header>
+        <Card.Header>
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 className="h5 mb-0">Tasks</h2>
+            {!loading && !loadFailed && importantCount > 0 && (
+              <span className="text-warning" role="status">{importantCount} important {importantCount === 1 ? 'task' : 'tasks'}</span>
+            )}
+          </div>
+        </Card.Header>
         <Card.Body>
           <Row className="g-3 mb-3">
             <Col sm={6} md={3}>
@@ -565,6 +595,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
               </Form.Group>
             </Col>
           </Row>
+          <Form.Check id={`${listType}-todo-important-filter`} className="mb-3" label="Only important tasks"
+            checked={importantOnly} onChange={(event) => setImportantOnly(event.target.checked)} />
           {loading ? (
             <Spinner animation="border" role="status"><span className="visually-hidden">Loading tasks...</span></Spinner>
           ) : loadFailed ? (
@@ -573,11 +605,11 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
             <>
               <section aria-labelledby={`${listType}-remaining-tasks-heading`}>
                 <h3 id={`${listType}-remaining-tasks-heading`} className="h5">To do and in progress ({remainingTasks.length})</h3>
-                {renderTasks(remainingTasks, 'No remaining tasks.')}
+                {renderTasks(remainingTasks, importantOnly ? 'No important remaining tasks match the filters.' : 'No remaining tasks.')}
               </section>
               <section aria-labelledby={`${listType}-completed-tasks-heading`} className="mt-4">
                 <h3 id={`${listType}-completed-tasks-heading`} className="h5">Done ({completedTasks.length})</h3>
-                {renderTasks(completedTasks, 'No completed tasks.')}
+                {renderTasks(completedTasks, importantOnly ? 'No important completed tasks match the filters.' : 'No completed tasks.')}
               </section>
             </>
           )}
@@ -611,6 +643,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
               <Form.Label>Notes (optional)</Form.Label>
               <Form.Control as="textarea" rows={3} value={editNotes} onChange={(event) => setEditNotes(event.target.value)} />
             </Form.Group>
+            <Form.Check id={`${listType}-edit-todo-important`} className="mb-3" label="Important"
+              checked={editImportant} onChange={(event) => setEditImportant(event.target.checked)} />
             <Row className="g-3">
               <Col sm={6}><RatingSlider id="edit-todo-complexity" label="Complexity" value={editComplexity} onChange={setEditComplexity} /></Col>
               <Col sm={6}><RatingSlider id="edit-todo-priority" label="Priority" value={editPriority} onChange={setEditPriority} /></Col>
