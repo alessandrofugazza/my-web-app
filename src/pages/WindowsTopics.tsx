@@ -524,7 +524,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
       <h1 className="mb-4">Note Keeping</h1>
       <nav className="note-section-grid mb-4" aria-label="Note Keeping sections">
         {noteSections.map(({ id, label, icon }) => (
-          <Button key={id} type="button" className={`note-section-button${(id === 'buffer' && bufferHasNotes) || (id === 'lists' && hasLists) || (id === 'projects' && hasProjects) ? ' note-section-has-notes' : ''}`}
+          <Button key={id} type="button" className={`note-section-button${id === 'buffer' && bufferHasNotes ? ' note-section-has-notes' : ''}`}
             variant={activeSection === id ? 'primary' : 'outline-secondary'}
             aria-pressed={activeSection === id} aria-controls={`note-section-${id}`}
             onClick={() => setActiveSection(id)}>
