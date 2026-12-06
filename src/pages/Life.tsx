@@ -33,12 +33,10 @@ function fieldsFor(todo: LifeTodo): LifeTodoFields {
   }
 }
 
-function ActionFields({ id, fields, disabled, editing, allowUnsorted, onChange }: {
+function ActionFields({ id, fields, disabled, onChange }: {
   id: string
   fields: LifeTodoFields
   disabled: boolean
-  editing: boolean
-  allowUnsorted: boolean
   onChange: (fields: LifeTodoFields) => void
 }) {
   return (
@@ -48,17 +46,6 @@ function ActionFields({ id, fields, disabled, editing, allowUnsorted, onChange }
         <Form.Control required maxLength={200} value={fields.title} disabled={disabled}
           onChange={(event) => onChange({ ...fields, title: event.target.value })} />
       </Form.Group>
-      {editing && <Form.Group controlId={`${id}-section`} className="mt-2">
-        <Form.Label>Move to section</Form.Label>
-        <Form.Select value={fields.section} disabled={disabled}
-          onChange={(event) => {
-            const section = lifeTodoSections.find(({ id: sectionId }) => sectionId === event.target.value)
-            if (section) onChange({ ...fields, section: section.id })
-          }}>
-          {lifeTodoSections.filter(({ id: sectionId }) => sectionId !== 'unsorted' || allowUnsorted)
-            .map(({ id: sectionId, label }) => <option key={sectionId} value={sectionId}>{label}</option>)}
-        </Form.Select>
-      </Form.Group>}
       <Form.Group controlId={`${id}-rating`} className="mt-2">
         <Form.Label>Priority rating (optional)</Form.Label>
         <Form.Select value={fields.priority} disabled={disabled}
@@ -129,7 +116,10 @@ function LifeTodos({ userId }: { userId: string }) {
     setError(null)
     setSuccess(null)
     const result = todo
-      ? await supabase.from('life_todos').update(validated.values)
+      ? await supabase.from('life_todos').update({
+        title: validated.values.title, priority: validated.values.priority,
+        is_priority: validated.values.is_priority, on_hold: validated.values.on_hold,
+      })
         .eq('user_id', userId).eq('id', todo.id).eq('revision', todo.revision)
         .select(columns).maybeSingle().overrideTypes<LifeTodo | null, { merge: false }>()
       : await supabase.from('life_todos').insert({ ...validated.values, user_id: userId })
@@ -141,7 +131,6 @@ function LifeTodos({ userId }: { userId: string }) {
       setTodos((current) => todo ? current.map((item) => item.id === todo.id ? saved : item) : [saved, ...current])
       if (todo) {
         setEditing(null)
-        setSection(saved.section)
       } else {
         setDrafts((current) => ({ ...current, [saved.section]: emptyLifeTodoFields(saved.section) }))
       }
@@ -193,8 +182,7 @@ function LifeTodos({ userId }: { userId: string }) {
           <ListGroup.Item key={todo.id}>
             {editing?.id === todo.id ? (
               <Form onSubmit={(event) => void save(event, edit, todo)}>
-                <ActionFields id={`edit-life-${todo.id}`} fields={edit} disabled={saving} editing
-                  allowUnsorted={todo.section === 'unsorted'} onChange={setEdit} />
+                <ActionFields id={`edit-life-${todo.id}`} fields={edit} disabled={saving} onChange={setEdit} />
                 <div className="d-flex gap-2 mt-2">
                   <Button type="submit" size="sm" disabled={saving}>Save</Button>
                   <Button type="button" size="sm" variant="outline-secondary" disabled={saving}
@@ -274,10 +262,10 @@ function LifeTodos({ userId }: { userId: string }) {
                 </nav>
                 <section id="life-todo-section" aria-labelledby="life-todo-section-heading">
                 <h3 id="life-todo-section-heading" className="h5">{sectionLabel}</h3>
-                {section === 'unsorted' ? <p className="text-secondary">Edit an action to move it to a section.</p> : (
+                {section === 'unsorted' ? <p className="text-secondary">Actions saved before sections were introduced.</p> : (
                   <Form onSubmit={(event) => void save(event, drafts[section])} className="mb-4">
                     <h4 className="h6">Add an action</h4>
-                    <ActionFields id="new-life" fields={drafts[section]} disabled={saving} editing={false} allowUnsorted={false}
+                    <ActionFields id="new-life" fields={drafts[section]} disabled={saving}
                       onChange={(fields) => setDrafts((current) => ({ ...current, [section]: fields }))} />
                     <Button type="submit" className="mt-3" disabled={saving || editing !== null}>Add action</Button>
                   </Form>

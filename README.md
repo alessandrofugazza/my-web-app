@@ -7,9 +7,9 @@ Run `supabase/migrations/20261206160000_life_todos.sql` followed by
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, and No hurry each have their own section. Add an
-action in its section, or edit it to move it to another section. Existing actions
-with a classification are moved to the matching section; those without one appear
-in Unsorted until moved. Add, edit, complete, reopen, or delete actions, with an
+action in its section. Existing actions with a classification are placed in the
+matching section; those without one appear in Unsorted. Add, edit, complete,
+reopen, or delete actions, with an
 optional priority rating from 1 to 5 and independent priority and on-hold flags.
 
 ## Note Keeping
@@ -96,9 +96,8 @@ details, and HTTP(S) link. Create, rename, and delete its own categories;
 assigned categories cannot be deleted. Entries remain until deleted.
 
 The notes buffer is shared across topics. Add, edit, or delete notes.
-Notes moved from a topic retain their original topic information.
-Move Learn or Resources entries to the shared buffer. Notes cannot be moved
-from the buffer to a topic. Notepad changes require saving. Workspaces
+Previously buffered topic entries retain their original topic information.
+Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
 including after a rename. After a Windows topic is removed in the updated
 Windows app and saved to the cloud, it remains on the website without the
@@ -109,21 +108,18 @@ on a topic to repair its stale snapshot while keeping its website workspace.
 This also removes its cloud Windows data and prompts other updated computers
 to remove their local copies. Deleting the topic on the website also deletes
 its workspace. Website workspaces
-are not synchronized into the Windows application. Successful saves, moves,
+are not synchronized into the Windows application. Successful saves,
 deletions, and refreshes show a confirmation toast; errors remain visible.
 Resources have a title, optional comment, relevance (1–5), HTTP(S) link, quote,
 and source. Each topic has its own editable source list; add sources directly
 while entering or editing a resource. Removing a source from the list preserves
 its name on existing entries. Less important resources have their own subsection
-without a relevance rating and can be moved to or from the regular list. A
-previously saved rating is retained when a resource is moved. The resource count
-includes both lists.
+without a relevance rating. The resource count includes both lists.
 Mark one resource per topic as **Up next**; selecting another replaces it.
 Only regular resources can be marked **Up next**. You can clear the selection.
-Deleting the resource or moving it to the buffer or less important resources
-also clears it. This selection is saved privately to your account.
+Deleting the resource also clears it. This selection is saved privately to your account.
 Added and last-edited times are shown; editing history for older entries is not
-available. Resource details stay with entries moved to the buffer.
+available. Resource details remain with previously buffered entries.
 
 ## To-do list
 

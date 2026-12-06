@@ -253,7 +253,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     setSaving(false)
   }
 
-  async function updateEntry(entry: Entry, changes: Partial<Pick<Entry, 'content' | 'section' | 'resource_comment' | 'resource_relevance' | 'resource_link' | 'resource_quote' | 'resource_source_id' | 'resource_source_name'>>) {
+  async function updateEntry(entry: Entry, changes: Partial<Pick<Entry, 'content' | 'resource_comment' | 'resource_relevance' | 'resource_link' | 'resource_quote' | 'resource_source_id' | 'resource_source_name'>>) {
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
@@ -265,13 +265,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setEditing(null)
-      if (changes.section) {
-        if (changes.section === 'buffer') onBufferChange()
-        onCountsChange()
-      }
-      onSuccess(changes.section
-        ? `Moved to ${changes.section === 'buffer' ? 'Notes buffer' : sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
-        : 'Entry saved.')
+      onSuccess('Entry saved.')
     }
     setSaving(false)
   }
@@ -578,12 +572,6 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                             }}>Edit</Button>
                           <Button size="sm" variant="outline-danger" disabled={saving || editing !== null || editingSource !== null}
                             onClick={() => { setError(null); setPendingDelete(entry) }}>Delete</Button>
-                          {resourceSection && <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null || editingSource !== null}
-                            onClick={() => void updateEntry(entry, { section: section.id === 'sources' ? 'less_relevant_sources' : 'sources' })}>
-                            {section.id === 'sources' ? 'Move to less important' : 'Move to resources'}
-                          </Button>}
-                          {section.id !== 'check_out' && <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null || editingSource !== null}
-                            onClick={() => void updateEntry(entry, { section: 'buffer' })}>Move to buffer</Button>}
                         </div>
                       </>
                     )}
