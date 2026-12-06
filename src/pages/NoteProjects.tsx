@@ -92,6 +92,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
 }) {
   const [projects, setProjects] = useState<NoteProject[]>([])
   const [entries, setEntries] = useState<ProjectEntry[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
   const [activeSections, setActiveSections] = useState<Record<string, ProjectSection>>({})
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -136,6 +137,8 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
         setLoadError(`Could not load projects: ${projectResult.error ?? entryResult.error}`)
       } else {
         setProjects(projectResult.rows)
+        setSelectedProjectId((current) => current && projectResult.rows.some(({ id }) => id === current)
+          ? current : projectResult.rows[0]?.id ?? null)
         setEntries(entryResult.rows)
         setLoadError(null)
       }
@@ -160,6 +163,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
     if (saveError) setError(`Could not add project: ${saveError.message}`)
     else {
       setProjects((current) => [...current, data])
+      setSelectedProjectId((current) => current ?? data.id)
       setTitle('')
       setDescription('')
       onSuccess('Project added.')
@@ -252,7 +256,9 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
     if (deleteError) setError(`Could not delete ${pendingDelete.type}: ${deleteError.message}`)
     else if (!data) setError(`This ${pendingDelete.type} changed or was removed elsewhere. Reload the page before trying again.`)
     else if (pendingDelete.type === 'project') {
-      setProjects((current) => current.filter((project) => project.id !== id))
+      const remainingProjects = projects.filter((project) => project.id !== id)
+      setProjects(remainingProjects)
+      if (selectedProjectId === id) setSelectedProjectId(remainingProjects[0]?.id ?? null)
       setEntries((current) => current.filter((entry) => entry.project_id !== id))
       if (addingEntry?.projectId === id) {
         setAddingEntry(null)
@@ -292,8 +298,29 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
             <Button type="submit" disabled={saving}>Add project</Button>
           </Form>
           {projects.length === 0 ? <p className="text-secondary mb-0">No projects yet.</p> : (
-            <div className="d-flex flex-column gap-3">
-              {projects.map((project) => {
+            <>
+              <div className="row g-2 mb-4" role="group" aria-label="Select a project">
+                {projects.map((project) => {
+                  const selected = project.id === selectedProjectId
+                  return (
+                    <div className="col-6 col-md-4 col-lg-3" key={project.id}>
+                      <Button type="button" className="project-selector-button"
+                        variant={selected ? 'primary' : 'outline-secondary'}
+                        aria-pressed={selected}
+                        disabled={saving || (!selected && (editingProject !== null || editingEntry !== null || addingEntry !== null))}
+                        onClick={() => setSelectedProjectId(project.id)}>
+                        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+                          stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3 6h7l2 2h9v12H3z M3 6V4h8l2 2" />
+                        </svg>
+                        <span>{project.title}</span>
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="d-flex flex-column gap-3">
+              {projects.filter((project) => project.id === selectedProjectId).map((project) => {
                 const activeSection = activeSections[project.id] ?? 'ideas'
                 const sectionEntries = entries.filter((entry) =>
                   entry.project_id === project.id && entry.section === activeSection)
@@ -442,7 +469,8 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                   </Card>
                 )
               })}
-            </div>
+              </div>
+            </>
           )}
         </Card.Body>
       )}
