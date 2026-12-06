@@ -21,9 +21,11 @@ interface BufferNote {
   resource_comment: string | null
   resource_relevance: number | null
   resource_link: string | null
+  resource_quote: string | null
+  resource_source_name: string | null
 }
 
-const columns = 'id, topic_id, content, revision, created_at, resource_comment, resource_relevance, resource_link'
+const columns = 'id, topic_id, content, revision, created_at, resource_comment, resource_relevance, resource_link, resource_quote, resource_source_name'
 
 export default function NoteBuffer({ userId, topics, revision, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
   userId: string
@@ -163,6 +165,8 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
                         <>
                           <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}><CommentText text={note.content} /></div>
                           {note.resource_comment && <CommentBlock text={note.resource_comment} />}
+                          {note.resource_quote && <CommentBlock label="Quote" text={note.resource_quote} />}
+                          {note.resource_source_name && <div className="text-break">Source: {note.resource_source_name}</div>}
                           {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
                           {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
                           <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}

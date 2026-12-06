@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resourceValues, topicCheckOutValues } from './resourceFields.ts'
+import { emptyResourceDetails, resourceDetailsValues, resourceValues, retainedResourceSource, topicCheckOutValues } from './resourceFields.ts'
 
 test('resource details are optional and normalized', () => {
   assert.deepEqual(resourceValues({ comment: '  ', relevance: '', link: '' }).values, {
@@ -18,6 +18,20 @@ test('rejects invalid relevance and non-web links', () => {
   for (const relevance of ['0', '6', '1.5']) {
     assert.ok(resourceValues({ comment: '', relevance, link: '' }).error)
   }
+})
+
+test('validates quote and source while retaining a deleted source name', () => {
+  assert.deepEqual(resourceDetailsValues({ ...emptyResourceDetails, quote: '  A passage  ', sourceId: 'book' }, ['book']).values, {
+    resource_comment: null, resource_relevance: null, resource_link: null,
+    resource_quote: '  A passage  ', resource_source_id: 'book', resource_source_name: null,
+  })
+  assert.deepEqual(resourceDetailsValues({ ...emptyResourceDetails, sourceId: retainedResourceSource }, [], 'Old book').values, {
+    resource_comment: null, resource_relevance: null, resource_link: null,
+    resource_quote: null, resource_source_id: null, resource_source_name: 'Old book',
+  })
+  assert.ok(resourceDetailsValues({ ...emptyResourceDetails, sourceId: retainedResourceSource }, []).error)
+  assert.ok(resourceDetailsValues({ ...emptyResourceDetails, sourceId: 'missing' }, []).error)
+  assert.ok(resourceDetailsValues({ ...emptyResourceDetails, quote: 'x'.repeat(10001) }, []).error)
 })
 
 test('validates and normalizes topic check-out entries', () => {

@@ -50,7 +50,8 @@ export default function TopicDeleteModal({ topicId, source, detach, onCancel, on
     } else onDeleted()
   }
 
-  const otherSections = summary && Object.entries(summary.sections).filter(([section]) => section !== 'learn' && section !== 'sources' && section !== 'check_out')
+  const otherSections = summary && Object.entries(summary.sections).filter(([section]) =>
+    !['learn', 'sources', 'less_relevant_sources', 'resource_origins', 'check_out'].includes(section))
   return (
     <Modal show onHide={() => { if (!deleting) onCancel() }} aria-labelledby="delete-topic-title" centered>
       <Modal.Header closeButton={!deleting}><Modal.Title id="delete-topic-title">{detach ? 'Remove Windows association' : 'Delete topic'}</Modal.Title></Modal.Header>
@@ -74,6 +75,8 @@ export default function TopicDeleteModal({ topicId, source, detach, onCancel, on
               <li>Subtopics to learn: {summary.subtopics}</li>
               <li>Learn: {summary.sections.learn ?? 0}</li>
               <li>Resources: {summary.sections.sources ?? 0}</li>
+              <li>Less important resources: {summary.sections.less_relevant_sources ?? 0}</li>
+              <li>Resource sources: {summary.sections.resource_origins ?? 0}</li>
               <li>Things to check out: {summary.sections.check_out ?? 0}</li>
               {otherSections?.map(([section, count]) => <li key={section}>{section}: {count}</li>)}
               <li>General notepad: {summary.notepad ? 'Contains text' : 'Empty'}</li>

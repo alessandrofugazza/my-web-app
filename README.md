@@ -31,7 +31,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206040000_things_to_check_out.sql` and
 `supabase/migrations/20261206050000_topic_check_out.sql` and
 `supabase/migrations/20261206060000_resource_up_next.sql` and
-`supabase/migrations/20261206070000_remove_buffer_sorting.sql` once in
+`supabase/migrations/20261206070000_remove_buffer_sorting.sql` and
+`supabase/migrations/20261206180000_topic_resource_sources.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -110,9 +111,15 @@ to remove their local copies. Deleting the topic on the website also deletes
 its workspace. Website workspaces
 are not synchronized into the Windows application. Successful saves, moves,
 deletions, and refreshes show a confirmation toast; errors remain visible.
-Resources have a title, optional comment, relevance (1–5), and HTTP(S) link.
+Resources have a title, optional comment, relevance (1–5), HTTP(S) link, quote,
+and source. Each topic has its own editable source list; add sources directly
+while entering or editing a resource. Removing a source from the list preserves
+its name on existing entries. Less important resources have their own subsection
+with the same fields and can be moved to or from the regular list. The resource
+count includes both lists.
 Mark one resource per topic as **Up next**; selecting another replaces it.
-You can clear the selection. Deleting the resource or moving it to the buffer
+Only regular resources can be marked **Up next**. You can clear the selection.
+Deleting the resource or moving it to the buffer or less important resources
 also clears it. This selection is saved privately to your account.
 Added and last-edited times are shown; editing history for older entries is not
 available. Resource details stay with entries moved to the buffer.

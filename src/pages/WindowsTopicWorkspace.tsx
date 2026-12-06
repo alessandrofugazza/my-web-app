@@ -11,10 +11,12 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
 import CommentText, { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
-import { emptyResourceFields, resourceValues, topicCheckOutValues } from './resourceFields'
-import type { ResourceFields } from './resourceFields'
+import { emptyResourceDetails, emptyResourceFields, resourceDetailsValues, resourceValues, retainedResourceSource, topicCheckOutValues } from './resourceFields'
+import type { ResourceDetails, ResourceFields } from './resourceFields'
 
-type Section = 'buffer' | 'learn' | 'sources' | 'check_out'
+type Section = 'buffer' | 'learn' | 'sources' | 'less_relevant_sources' | 'resource_origins' | 'check_out'
+type ResourceSection = 'sources' | 'less_relevant_sources'
+type SourceTarget = ResourceSection | 'edit' | 'manage'
 interface Entry {
   id: string
   topic_id: string
@@ -27,16 +29,34 @@ interface Entry {
   resource_relevance: number | null
   resource_link: string | null
   resource_up_next: boolean
+  resource_quote: string | null
+  resource_source_id: string | null
+  resource_source_name: string | null
 }
 
-const sections: { id: Exclude<Section, 'buffer'>; label: string; placeholder: string }[] = [
+type SectionDefinition = { id: Exclude<Section, 'buffer' | 'resource_origins'>; label: string; placeholder: string }
+const lessRelevantSection: SectionDefinition = { id: 'less_relevant_sources', label: 'Less important resources', placeholder: 'Resource title' }
+const sections: SectionDefinition[] = [
   { id: 'learn', label: 'Learn', placeholder: 'Add something to learn' },
   { id: 'sources', label: 'Resources', placeholder: 'Resource title' },
+  lessRelevantSection,
   { id: 'check_out', label: 'Things to check out', placeholder: 'Title' },
 ]
 
-const emptyDrafts: Record<Section, string> = { buffer: '', learn: '', sources: '', check_out: '' }
-const columns = 'id, topic_id, section, content, revision, created_at, last_edited_at, resource_comment, resource_relevance, resource_link, resource_up_next'
+const emptyDrafts: Record<Section, string> = { buffer: '', learn: '', sources: '', less_relevant_sources: '', resource_origins: '', check_out: '' }
+const columns = 'id, topic_id, section, content, revision, created_at, last_edited_at, resource_comment, resource_relevance, resource_link, resource_up_next, resource_quote, resource_source_id, resource_source_name'
+
+function isResourceSection(section: Section): section is ResourceSection {
+  return section === 'sources' || section === 'less_relevant_sources'
+}
+
+function resourceFieldsFor(entry: Entry): ResourceDetails {
+  return {
+    comment: entry.resource_comment ?? '', relevance: entry.resource_relevance?.toString() ?? '',
+    link: entry.resource_link ?? '', quote: entry.resource_quote ?? '',
+    sourceId: entry.resource_source_id ?? (entry.resource_source_name ? retainedResourceSource : ''),
+  }
+}
 
 function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }: {
   id: string
@@ -64,6 +84,45 @@ function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }
         <Form.Label>Link (optional)</Form.Label>
         <Form.Control type="url" placeholder="https://example.com" value={fields.link} disabled={disabled} maxLength={showRelevance ? undefined : 2048}
           onChange={(event) => onChange({ ...fields, link: event.target.value })} />
+      </Form.Group>
+    </>
+  )
+}
+
+function ResourceProvenanceInputs({ id, fields, sources, retainedName, sourceDraft, disabled, onChange, onSourceDraftChange, onAddSource }: {
+  id: string
+  fields: ResourceDetails
+  sources: Entry[]
+  retainedName: string | null
+  sourceDraft: string
+  disabled: boolean
+  onChange: (value: ResourceDetails) => void
+  onSourceDraftChange: (value: string) => void
+  onAddSource: () => void
+}) {
+  return (
+    <>
+      <Form.Group controlId={`${id}-quote`} className="mt-2">
+        <Form.Label>Quote (optional)</Form.Label>
+        <CommentInput rows={3} maxLength={10000} value={fields.quote} disabled={disabled}
+          onChange={(quote) => onChange({ ...fields, quote })} />
+      </Form.Group>
+      <Form.Group controlId={`${id}-source`} className="mt-2">
+        <Form.Label>Source (optional)</Form.Label>
+        <Form.Select value={fields.sourceId} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, sourceId: event.target.value })}>
+          <option value="">Not set</option>
+          {retainedName && <option value={retainedResourceSource}>{retainedName} (removed from list)</option>}
+          {sources.map((source) => <option key={source.id} value={source.id}>{source.content}</option>)}
+        </Form.Select>
+      </Form.Group>
+      <Form.Group controlId={`${id}-new-source`} className="mt-2">
+        <Form.Label>Add a source to this topic</Form.Label>
+        <div className="d-flex gap-2">
+          <Form.Control maxLength={200} value={sourceDraft} disabled={disabled}
+            onChange={(event) => onSourceDraftChange(event.target.value)} />
+          <Button type="button" variant="outline-secondary" disabled={disabled} onClick={onAddSource}>Add source</Button>
+        </div>
       </Form.Group>
     </>
   )
@@ -99,9 +158,17 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
   const [editing, setEditing] = useState<Entry | null>(null)
   const [editContent, setEditContent] = useState('')
-  const [resourceDraft, setResourceDraft] = useState<ResourceFields>(emptyResourceFields)
+  const [resourceDraft, setResourceDraft] = useState<ResourceDetails>(emptyResourceDetails)
+  const [lessRelevantDraft, setLessRelevantDraft] = useState<ResourceDetails>(emptyResourceDetails)
   const [checkOutDraft, setCheckOutDraft] = useState<ResourceFields>(emptyResourceFields)
-  const [resourceEdit, setResourceEdit] = useState<ResourceFields>(emptyResourceFields)
+  const [resourceEdit, setResourceEdit] = useState<ResourceDetails>(emptyResourceDetails)
+  const [sourceDrafts, setSourceDrafts] = useState<Record<SourceTarget, string>>({
+    sources: '', less_relevant_sources: '', edit: '', manage: '',
+  })
+  const [sourceManagerOpen, setSourceManagerOpen] = useState(false)
+  const [editingSource, setEditingSource] = useState<Entry | null>(null)
+  const [sourceName, setSourceName] = useState('')
+  const [pendingSourceDelete, setPendingSourceDelete] = useState<Entry | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Entry | null>(null)
   const [notepad, setNotepad] = useState('')
   const [savedNotepad, setSavedNotepad] = useState<{ content: string; revision: string } | null>(null)
@@ -111,13 +178,20 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
   const [error, setError] = useState<string | null>(null)
 
   const notepadDirty = notepad !== (savedNotepad?.content ?? '')
+  const sources = entries.filter((entry) => entry.section === 'resource_origins')
+    .sort((a, b) => a.content.localeCompare(b.content, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id))
   const dirty = notepadDirty || Object.values(drafts).some((draft) => draft.length > 0)
     || Object.values(resourceDraft).some((value) => value.length > 0)
+    || Object.values(lessRelevantDraft).some((value) => value.length > 0)
     || Object.values(checkOutDraft).some((value) => value.length > 0)
+    || Object.values(sourceDrafts).some((value) => value.length > 0)
+    || (editingSource !== null && sourceName !== editingSource.content)
     || (editing !== null && (editContent !== editing.content
-      || ((editing.section === 'sources' || editing.section === 'check_out') && (resourceEdit.comment !== (editing.resource_comment ?? '')
+      || ((isResourceSection(editing.section) || editing.section === 'check_out') && (resourceEdit.comment !== (editing.resource_comment ?? '')
         || resourceEdit.relevance !== (editing.resource_relevance?.toString() ?? '')
-        || resourceEdit.link !== (editing.resource_link ?? '')))))
+        || resourceEdit.link !== (editing.resource_link ?? '')
+        || (isResourceSection(editing.section) && (resourceEdit.quote !== (editing.resource_quote ?? '')
+          || resourceEdit.sourceId !== resourceFieldsFor(editing).sourceId))))))
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
@@ -147,12 +221,17 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
 
   async function addEntry(event: FormEvent, section: Section) {
     event.preventDefault()
+    if (isResourceSection(section) && sourceDrafts[section].trim()) {
+      setError('Add the new source or clear its name before saving the resource.')
+      return
+    }
     const content = drafts[section].trim()
     if (!content) {
       setError('Enter some text before adding an entry.')
       return
     }
-    const resource = section === 'sources' ? resourceValues(resourceDraft)
+    const resource = isResourceSection(section)
+      ? resourceDetailsValues(section === 'sources' ? resourceDraft : lessRelevantDraft, sources.map(({ id }) => id))
       : section === 'check_out' ? topicCheckOutValues(content, checkOutDraft) : null
     if (resource?.error) { setError(resource.error); return }
     setSaving(true)
@@ -164,7 +243,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => [data, ...current])
       setDrafts((current) => ({ ...current, [section]: '' }))
-      if (section === 'sources') setResourceDraft(emptyResourceFields)
+      if (section === 'sources') setResourceDraft(emptyResourceDetails)
+      if (section === 'less_relevant_sources') setLessRelevantDraft(emptyResourceDetails)
       if (section === 'check_out') setCheckOutDraft(emptyResourceFields)
       onCountsChange()
       onSuccess(`Added to ${sections.find((item) => item.id === section)?.label ?? section}.`)
@@ -172,7 +252,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     setSaving(false)
   }
 
-  async function updateEntry(entry: Entry, changes: Partial<Pick<Entry, 'content' | 'section' | 'resource_comment' | 'resource_relevance' | 'resource_link'>>) {
+  async function updateEntry(entry: Entry, changes: Partial<Pick<Entry, 'content' | 'section' | 'resource_comment' | 'resource_relevance' | 'resource_link' | 'resource_quote' | 'resource_source_id' | 'resource_source_name'>>) {
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
@@ -184,10 +264,84 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setEditing(null)
-      if (changes.section === 'buffer') { onBufferChange(); onCountsChange() }
+      if (changes.section) {
+        if (changes.section === 'buffer') onBufferChange()
+        onCountsChange()
+      }
       onSuccess(changes.section
         ? `Moved to ${changes.section === 'buffer' ? 'Notes buffer' : sections.find((item) => item.id === changes.section)?.label ?? changes.section}.`
         : 'Entry saved.')
+    }
+    setSaving(false)
+  }
+
+  async function addSource(target: SourceTarget) {
+    const name = sourceDrafts[target].trim()
+    if (!name || name.length > 200) { setError('Enter a source name of up to 200 characters.'); return }
+    setSaving(true)
+    setError(null)
+    const result = await supabase.from('windows_topic_entries')
+      .insert({ user_id: userId, topic_id: topicId, section: 'resource_origins', content: name })
+      .select(columns).single().overrideTypes<Entry, { merge: false }>()
+    if (result.error) setError(`Could not add source: ${result.error.code === '23505' ? 'A source with this name already exists.' : result.error.message}`)
+    else {
+      const source = result.data
+      setEntries((current) => [...current, source])
+      setSourceDrafts((current) => ({ ...current, [target]: '' }))
+      if (target === 'sources') setResourceDraft((current) => ({ ...current, sourceId: source.id }))
+      if (target === 'less_relevant_sources') setLessRelevantDraft((current) => ({ ...current, sourceId: source.id }))
+      if (target === 'edit') setResourceEdit((current) => ({ ...current, sourceId: source.id }))
+      onSuccess('Source added.')
+    }
+    setSaving(false)
+  }
+
+  async function reloadAfterSourceChange() {
+    const result = await loadEntries(userId, topicId)
+    onBufferChange()
+    if (!result.entries) {
+      setLoadFailed(true)
+      setError(`Source changed, but the topic workspace could not be reloaded: ${result.error}`)
+      return false
+    }
+    setEntries(result.entries)
+    return true
+  }
+
+  async function renameSource(event: FormEvent) {
+    event.preventDefault()
+    if (!editingSource) return
+    const name = sourceName.trim()
+    if (!name || name.length > 200) { setError('Enter a source name of up to 200 characters.'); return }
+    setSaving(true)
+    setError(null)
+    const result = await supabase.from('windows_topic_entries').update({ content: name })
+      .eq('user_id', userId).eq('topic_id', topicId).eq('id', editingSource.id).eq('section', 'resource_origins')
+      .eq('revision', editingSource.revision).select('id').maybeSingle()
+    if (result.error) setError(`Could not rename source: ${result.error.code === '23505' ? 'A source with this name already exists.' : result.error.message}`)
+    else if (!result.data) setError('This source changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      setEditingSource(null)
+      if (await reloadAfterSourceChange()) onSuccess('Source renamed.')
+    }
+    setSaving(false)
+  }
+
+  async function deleteSource() {
+    if (!pendingSourceDelete) return
+    setSaving(true)
+    setError(null)
+    const result = await supabase.from('windows_topic_entries').delete()
+      .eq('user_id', userId).eq('topic_id', topicId).eq('id', pendingSourceDelete.id)
+      .eq('section', 'resource_origins').eq('revision', pendingSourceDelete.revision).select('id').maybeSingle()
+    if (result.error) setError(`Could not delete source: ${result.error.message}`)
+    else if (!result.data) setError('This source changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      const deletedId = pendingSourceDelete.id
+      setResourceDraft((current) => current.sourceId === deletedId ? { ...current, sourceId: '' } : current)
+      setLessRelevantDraft((current) => current.sourceId === deletedId ? { ...current, sourceId: '' } : current)
+      setPendingSourceDelete(null)
+      if (await reloadAfterSourceChange()) onSuccess('Source removed from the list.')
     }
     setSaving(false)
   }
@@ -255,14 +409,75 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
   if (loading) return <Spinner animation="border" role="status"><span className="visually-hidden">Loading topic workspace...</span></Spinner>
   if (loadFailed) return <Alert variant="danger">{error} Reload the page to try again.</Alert>
 
-  return (
-    <>
-      {error && !pendingDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
-      {sections.map((section) => (
+  function renderSection(section: SectionDefinition) {
+    const resourceSection = isResourceSection(section.id)
+    const currentDraft = section.id === 'less_relevant_sources' ? lessRelevantDraft : resourceDraft
+    const setCurrentDraft = section.id === 'less_relevant_sources' ? setLessRelevantDraft : setResourceDraft
+    const sourceTarget: ResourceSection = section.id === 'less_relevant_sources' ? 'less_relevant_sources' : 'sources'
+    return (
         <Card className="shadow-sm border-secondary mb-3" key={section.id}>
-          <Card.Header><h3 id={`topic-subsection-${section.id === 'sources' ? 'resources' : section.id}`}
-            tabIndex={-1} className="h5 mb-0 topic-subsection-heading">{section.label}</h3></Card.Header>
+          <Card.Header>
+            {section.id === 'less_relevant_sources'
+              ? <h4 className="h6 mb-0">{section.label}</h4>
+              : <h3 id={`topic-subsection-${section.id === 'sources' ? 'resources' : section.id}`}
+                tabIndex={-1} className="h5 mb-0 topic-subsection-heading">{section.label}</h3>}
+          </Card.Header>
           <Card.Body>
+            {section.id === 'sources' && (
+              <>
+                <Button type="button" size="sm" variant="outline-secondary" className="mb-3"
+                  aria-expanded={sourceManagerOpen} aria-controls="topic-resource-sources"
+                  onClick={() => setSourceManagerOpen((current) => !current)}>
+                  {sourceManagerOpen ? 'Hide source list' : 'Manage source list'}
+                </Button>
+                <div id="topic-resource-sources" hidden={!sourceManagerOpen} className="mb-3">
+                  <h4 className="h6">Sources for this topic</h4>
+                  <p className="small text-secondary">Removing a source keeps its name on existing entries; unsaved selections are cleared.</p>
+                  <Form onSubmit={(event) => { event.preventDefault(); void addSource('manage') }} className="mb-3">
+                    <Form.Group controlId="manage-new-resource-source">
+                      <Form.Label>New source</Form.Label>
+                      <Form.Control maxLength={200} value={sourceDrafts.manage} disabled={saving}
+                        onChange={(event) => setSourceDrafts((current) => ({ ...current, manage: event.target.value }))} />
+                    </Form.Group>
+                    <Button type="submit" size="sm" className="mt-2" disabled={saving}>Add source</Button>
+                  </Form>
+                  {sources.length === 0 ? <p className="text-secondary">No sources yet.</p> : (
+                    <ListGroup>
+                      {sources.map((source) => (
+                        <ListGroup.Item key={source.id}>
+                          {editingSource?.id === source.id ? (
+                            <Form onSubmit={(event) => void renameSource(event)}>
+                              <Form.Group controlId={`rename-resource-source-${source.id}`}>
+                                <Form.Label>Source name</Form.Label>
+                                <Form.Control maxLength={200} value={sourceName} disabled={saving}
+                                  onChange={(event) => setSourceName(event.target.value)} />
+                              </Form.Group>
+                              <div className="d-flex gap-2 mt-2">
+                                <Button type="submit" size="sm" disabled={saving}>Save</Button>
+                                <Button type="button" size="sm" variant="outline-secondary" disabled={saving}
+                                  onClick={() => setEditingSource(null)}>Cancel</Button>
+                              </div>
+                            </Form>
+                          ) : (
+                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                              <span className="text-break">{source.content}</span>
+                              <div className="d-flex gap-2">
+                                <Button size="sm" variant="outline-primary" disabled={saving || editing !== null || editingSource !== null}
+                                  aria-label={`Rename source: ${source.content}`}
+                                  onClick={() => { setEditingSource(source); setSourceName(source.content); setError(null) }}>Rename</Button>
+                                <Button size="sm" variant="outline-danger" disabled={saving || editing !== null || editingSource !== null}
+                                  aria-label={`Remove source: ${source.content}`}
+                                  onClick={() => { setError(null); setPendingSourceDelete(source) }}>Remove</Button>
+                              </div>
+                            </div>
+                          )}
+                        </ListGroup.Item>
+                      ))}
+                    </ListGroup>
+                  )}
+                </div>
+              </>
+            )}
             <Form onSubmit={(event) => void addEntry(event, section.id)} className="mb-3">
               <Form.Group controlId={`windows-topic-new-${section.id}`}>
                 <Form.Label className={section.id === 'learn' ? 'visually-hidden' : undefined}>
@@ -272,7 +487,15 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                   maxLength={section.id === 'check_out' ? 200 : undefined} disabled={saving}
                   onChange={(value) => setDrafts((current) => ({ ...current, [section.id]: value }))} />
               </Form.Group>
-              {section.id === 'sources' && <ResourceInputs id="new-resource" fields={resourceDraft} onChange={setResourceDraft} disabled={saving} />}
+              {resourceSection && <>
+                <ResourceInputs id={`new-${section.id}`} fields={currentDraft}
+                  onChange={(fields) => setCurrentDraft((current) => ({ ...current, ...fields }))} disabled={saving} />
+                <ResourceProvenanceInputs id={`new-${section.id}`} fields={currentDraft} sources={sources} retainedName={null}
+                  sourceDraft={sourceDrafts[sourceTarget]} disabled={saving}
+                  onChange={setCurrentDraft}
+                  onSourceDraftChange={(value) => setSourceDrafts((current) => ({ ...current, [sourceTarget]: value }))}
+                  onAddSource={() => void addSource(sourceTarget)} />
+              </>}
               {section.id === 'check_out' && <ResourceInputs id="new-topic-check-out" fields={checkOutDraft} onChange={setCheckOutDraft} disabled={saving} showRelevance={false} />}
               <Button type="submit" className="mt-2" disabled={saving}>Add</Button>
             </Form>
@@ -286,7 +509,11 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                       <Form onSubmit={(event) => {
                         event.preventDefault()
                         if (!editContent.trim()) { setError('Entry text cannot be empty.'); return }
-                        const resource = section.id === 'sources' ? resourceValues(resourceEdit)
+                        if (resourceSection && sourceDrafts.edit.trim()) {
+                          setError('Add the new source or clear its name before saving the resource.')
+                          return
+                        }
+                        const resource = resourceSection ? resourceDetailsValues(resourceEdit, sources.map(({ id }) => id), entry.resource_source_name)
                           : section.id === 'check_out' ? topicCheckOutValues(editContent, resourceEdit) : null
                         if (resource?.error) { setError(resource.error); return }
                         void updateEntry(entry, { content: editContent.trim(), ...resource?.values })
@@ -296,11 +523,21 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                           <CommentInput rows={3} value={editContent} disabled={saving} maxLength={section.id === 'check_out' ? 200 : undefined}
                             onChange={setEditContent} />
                         </Form.Group>
-                        {section.id === 'sources' && <ResourceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit} onChange={setResourceEdit} disabled={saving} />}
-                        {section.id === 'check_out' && <ResourceInputs id={`edit-topic-check-out-${entry.id}`} fields={resourceEdit} onChange={setResourceEdit} disabled={saving} showRelevance={false} />}
+                        {resourceSection && <>
+                          <ResourceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit}
+                            onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving} />
+                          <ResourceProvenanceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit} sources={sources}
+                            retainedName={!entry.resource_source_id ? entry.resource_source_name : null}
+                            sourceDraft={sourceDrafts.edit} disabled={saving} onChange={setResourceEdit}
+                            onSourceDraftChange={(value) => setSourceDrafts((current) => ({ ...current, edit: value }))}
+                            onAddSource={() => void addSource('edit')} />
+                        </>}
+                        {section.id === 'check_out' && <ResourceInputs id={`edit-topic-check-out-${entry.id}`} fields={resourceEdit}
+                          onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving} showRelevance={false} />}
                         <div className="d-flex gap-2 mt-2">
                           <Button type="submit" size="sm" disabled={saving}>Save</Button>
-                          <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
+                          <Button type="button" size="sm" variant="outline-secondary" disabled={saving}
+                            onClick={() => { setEditing(null); setSourceDrafts((current) => ({ ...current, edit: '' })) }}>Cancel</Button>
                         </div>
                       </Form>
                     ) : (
@@ -310,6 +547,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                         </div>
                         {section.id === 'sources' && entry.resource_up_next && <Badge bg="primary" className="mt-1">Up next</Badge>}
                         {entry.resource_comment && <CommentBlock text={entry.resource_comment} />}
+                        {entry.resource_quote && <CommentBlock label="Quote" text={entry.resource_quote} />}
+                        {entry.resource_source_name && <div className="text-break">Source: {entry.resource_source_name}</div>}
                         {entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
                         {entry.resource_link && (
                           <div className="text-break">Link: {resourceValues({ comment: '', relevance: '', link: entry.resource_link }).error
@@ -318,7 +557,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                         )}
                         <div className="small text-secondary mt-1">
                           Added {new Date(entry.created_at).toLocaleString()}
-                          {section.id === 'sources' && <> · Last edited: {entry.last_edited_at ? new Date(entry.last_edited_at).toLocaleString() : 'Not recorded'}</>}
+                          {resourceSection && <> · Last edited: {entry.last_edited_at ? new Date(entry.last_edited_at).toLocaleString() : 'Not recorded'}</>}
                         </div>
                         <div className="d-flex flex-wrap gap-2 mt-2">
                           {section.id === 'sources' && <Button size="sm"
@@ -327,19 +566,20 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                             onClick={() => void setUpNext(entry)}>
                             {entry.resource_up_next ? 'Clear Up next' : 'Mark as Up next'}
                           </Button>}
-                          <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
+                          <Button size="sm" variant="outline-primary" disabled={saving || editing !== null || editingSource !== null}
                             onClick={() => {
                               setEditing(entry)
                               setEditContent(entry.content)
-                              setResourceEdit({
-                                comment: entry.resource_comment ?? '',
-                                relevance: entry.resource_relevance?.toString() ?? '',
-                                link: entry.resource_link ?? '',
-                              })
+                              setResourceEdit(resourceFieldsFor(entry))
+                              setSourceDrafts((current) => ({ ...current, edit: '' }))
                             }}>Edit</Button>
-                          <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
+                          <Button size="sm" variant="outline-danger" disabled={saving || editing !== null || editingSource !== null}
                             onClick={() => { setError(null); setPendingDelete(entry) }}>Delete</Button>
-                          {section.id !== 'check_out' && <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
+                          {resourceSection && <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null || editingSource !== null}
+                            onClick={() => void updateEntry(entry, { section: section.id === 'sources' ? 'less_relevant_sources' : 'sources' })}>
+                            {section.id === 'sources' ? 'Move to less important' : 'Move to resources'}
+                          </Button>}
+                          {section.id !== 'check_out' && <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null || editingSource !== null}
                             onClick={() => void updateEntry(entry, { section: 'buffer' })}>Move to buffer</Button>}
                         </div>
                       </>
@@ -348,9 +588,16 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                 ))}
               </ListGroup>
             )}
+            {section.id === 'sources' && <div className="mt-4">{renderSection(lessRelevantSection)}</div>}
           </Card.Body>
         </Card>
-      ))}
+    )
+  }
+
+  return (
+    <>
+      {error && !pendingDelete && !pendingSourceDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
+      {sections.filter((section) => section.id !== 'less_relevant_sources').map(renderSection)}
       <Card className="shadow-sm border-secondary mb-3">
         <Card.Header><h3 id="topic-subsection-notepad" tabIndex={-1} className="h5 mb-0 topic-subsection-heading">General notepad</h3></Card.Header>
         <Card.Body>
@@ -366,6 +613,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       </Card>
       <ConfirmDeleteModal show={pendingDelete !== null} message="Delete this entry permanently?"
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void deleteEntry()} />
+      <ConfirmDeleteModal show={pendingSourceDelete !== null}
+        message={`Remove "${pendingSourceDelete?.content ?? ''}" from the source list? Existing entries keep the source name; unsaved selections are cleared.`}
+        error={error} busy={saving} onCancel={() => { setPendingSourceDelete(null); setError(null) }} onConfirm={() => void deleteSource()} />
     </>
   )
 }
