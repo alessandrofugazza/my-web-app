@@ -25,16 +25,12 @@ interface BufferNote {
 
 const columns = 'id, topic_id, content, revision, created_at, resource_comment, resource_relevance, resource_link'
 
-export default function NoteBuffer({ userId, topics, topicsAvailable, revision, workspaceDirty, workspaceBusy, onDirtyChange, onBusyChange, onSorted, onSuccess, onStatusChange }: {
+export default function NoteBuffer({ userId, topics, revision, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
   userId: string
   topics: NoteTopic[]
-  topicsAvailable: boolean
   revision: number
-  workspaceDirty: boolean
-  workspaceBusy: boolean
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
-  onSorted: (topicId: string) => void
   onSuccess: (message: string) => void
   onStatusChange: (count: number | null, hasError: boolean) => void
 }) {
@@ -47,7 +43,6 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
   const [editText, setEditText] = useState('')
   const [pendingDelete, setPendingDelete] = useState<BufferNote | null>(null)
   const [saving, setSaving] = useState(false)
-  const [destinations, setDestinations] = useState<Record<string, { topicId: string; section: string }>>({})
 
   useEffect(() => { onDirtyChange(draft.length > 0 || (editing !== null && editText !== editing.content)) }, [draft, editing, editText, onDirtyChange])
   useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
@@ -128,22 +123,6 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
     setSaving(false)
   }
 
-  async function sortNote(note: BufferNote, topicId: string, section: string) {
-    if (!topics.some(({ topic }) => topic.id === topicId)) { setError('Choose an available topic.'); return }
-    setSaving(true)
-    setError(null)
-    const { error: sortError } = await supabase.rpc('website_sort_buffer_note', {
-      p_entry_id: note.id, p_revision: note.revision, p_topic_id: topicId, p_destination: section,
-    })
-    if (sortError) setError(`Could not sort note: ${sortError.message}`)
-    else {
-      setNotes((current) => current.filter((item) => item.id !== note.id))
-      onSorted(topicId)
-      onSuccess('Note sorted successfully.')
-    }
-    setSaving(false)
-  }
-
   const loading = loadedRevision !== revision
   useEffect(() => { onStatusChange(loading || loadError ? null : notes.length, !!loadError) },
     [loading, loadError, notes.length, onStatusChange])
@@ -152,7 +131,7 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
       <Card.Header>
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h2 className="h5 mb-0">Notes buffer</h2>
-          {!loading && !loadError && notes.length > 0 && <span className="text-warning" role="status">{notes.length} {notes.length === 1 ? 'note' : 'notes'} to sort</span>}
+          {!loading && !loadError && notes.length > 0 && <span className="text-warning" role="status">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>}
         </div>
       </Card.Header>
       {loading && <Card.Body><Spinner animation="border" size="sm" role="status"><span className="visually-hidden">Loading notes buffer...</span></Spinner></Card.Body>}
@@ -162,80 +141,43 @@ export default function NoteBuffer({ userId, topics, topicsAvailable, revision, 
               {error && !pendingDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
               <Form onSubmit={(event) => void addNote(event)} className="mb-3">
                 <Form.Group controlId="buffer-new-note">
-                  <Form.Label>Capture a note to sort later</Form.Label>
+                  <Form.Label>Capture a note</Form.Label>
                   <CommentInput value={draft} disabled={saving} onChange={setDraft} />
                 </Form.Group>
                 <Button className="mt-2" type="submit" disabled={saving}>Add note</Button>
               </Form>
-              {notes.length === 0 ? <p className="text-secondary mb-0">No notes to sort.</p> : (
+              {notes.length === 0 ? <p className="text-secondary mb-0">No notes in the buffer.</p> : (
                 <ListGroup>
-                  {notes.map((note) => {
-                    const destination = destinations[note.id] ?? { topicId: note.topic_id ?? '', section: 'learn' }
-                    return (
-                      <ListGroup.Item key={note.id}>
-                        {editing?.id === note.id ? (
-                          <Form onSubmit={(event) => void saveEdit(event)}>
-                            <CommentInput rows={3} aria-label="Edit buffer note" value={editText}
-                              disabled={saving} onChange={setEditText} />
-                            <div className="d-flex gap-2 mt-2">
-                              <Button type="submit" size="sm" disabled={saving}>Save</Button>
-                              <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
-                            </div>
-                          </Form>
-                        ) : (
-                          <>
-                            <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}><CommentText text={note.content} /></div>
-                            {note.resource_comment && <CommentBlock text={note.resource_comment} />}
-                            {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
-                            {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
-                            <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}
-                              {note.topic_id && <> · Original topic: {topics.find(({ topic }) => topic.id === note.topic_id)?.topic.name ?? note.topic_id}</>}
-                            </div>
-                            <div className="d-flex flex-wrap gap-2 mt-2">
-                              <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
-                                onClick={() => { setEditing(note); setEditText(note.content) }}>Edit</Button>
-                              <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
-                                onClick={() => { setError(null); setPendingDelete(note) }}>Delete</Button>
-                            </div>
-                            <div className="d-flex flex-wrap gap-2 align-items-end mt-2">
-                              <Form.Group controlId={`buffer-topic-${note.id}`}>
-                                <Form.Label>Destination topic</Form.Label>
-                                <Form.Select value={destination.topicId} disabled={saving || !topicsAvailable}
-                                  onChange={(event) => setDestinations((current) => ({ ...current, [note.id]: { ...destination, topicId: event.target.value } }))}>
-                                  <option value="">Choose a topic</option>
-                                  {destination.topicId && !topics.some(({ topic }) => topic.id === destination.topicId) && (
-                                    <option value={destination.topicId}>Unavailable: {destination.topicId}</option>
-                                  )}
-                                  {topics.map(({ topic, source }) => (
-                                    <option key={topic.id} value={topic.id}
-                                      aria-label={source === 'windows' ? `${topic.name} (in the last synced Windows snapshot)` : topic.name}>
-                                      {source === 'windows' ? '🖥️ ' : ''}{topic.name}
-                                    </option>
-                                  ))}
-                                </Form.Select>
-                              </Form.Group>
-                              <Form.Group controlId={`buffer-section-${note.id}`}>
-                                <Form.Label>Destination section</Form.Label>
-                                <Form.Select value={destination.section} disabled={saving}
-                                  onChange={(event) => setDestinations((current) => ({ ...current, [note.id]: { ...destination, section: event.target.value } }))}>
-                                  <option value="learn">Learn</option>
-                                  <option value="sources">Resources</option>
-                                  <option value="notepad">General notepad</option>
-                                </Form.Select>
-                              </Form.Group>
-                              <Button size="sm" disabled={saving || workspaceBusy || workspaceDirty || editing !== null || !topicsAvailable}
-                                title={workspaceDirty ? 'Save or discard topic changes before sorting' : undefined}
-                                onClick={() => void sortNote(note, destination.topicId, destination.section)}>Sort note</Button>
-                            </div>
-                            {workspaceDirty && <div className="small text-secondary mt-1">Save or discard topic changes before sorting.</div>}
-                            {destination.section === 'notepad' && (note.resource_comment || note.resource_relevance !== null || note.resource_link) && (
-                              <div className="small text-secondary mt-1">Resource details will be added to the notepad as text.</div>
-                            )}
-                          </>
-                        )}
-                      </ListGroup.Item>
-                    )
-                  })}
+                  {notes.map((note) => (
+                    <ListGroup.Item key={note.id}>
+                      {editing?.id === note.id ? (
+                        <Form onSubmit={(event) => void saveEdit(event)}>
+                          <CommentInput rows={3} aria-label="Edit buffer note" value={editText}
+                            disabled={saving} onChange={setEditText} />
+                          <div className="d-flex gap-2 mt-2">
+                            <Button type="submit" size="sm" disabled={saving}>Save</Button>
+                            <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
+                          </div>
+                        </Form>
+                      ) : (
+                        <>
+                          <div className="text-break" style={{ whiteSpace: 'pre-wrap' }}><CommentText text={note.content} /></div>
+                          {note.resource_comment && <CommentBlock text={note.resource_comment} />}
+                          {note.resource_relevance !== null && <div>Relevance: {note.resource_relevance}/5</div>}
+                          {note.resource_link && <div className="text-break">Link: {note.resource_link}</div>}
+                          <div className="small text-secondary mt-1">Added {new Date(note.created_at).toLocaleString()}
+                            {note.topic_id && <> · Original topic: {topics.find(({ topic }) => topic.id === note.topic_id)?.topic.name ?? note.topic_id}</>}
+                          </div>
+                          <div className="d-flex flex-wrap gap-2 mt-2">
+                            <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
+                              onClick={() => { setEditing(note); setEditText(note.content) }}>Edit</Button>
+                            <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
+                              onClick={() => { setError(null); setPendingDelete(note) }}>Delete</Button>
+                          </div>
+                        </>
+                      )}
+                    </ListGroup.Item>
+                  ))}
                 </ListGroup>
               )}
             </Card.Body>

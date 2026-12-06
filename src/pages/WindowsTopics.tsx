@@ -301,7 +301,6 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [deleteMode, setDeleteMode] = useState<'delete' | 'detach' | null>(null)
   const deleteOpen = deleteMode !== null
   const [bufferRevision, setBufferRevision] = useState(0)
-  const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const [countsRevision, setCountsRevision] = useState(0)
   const [countsResult, setCountsResult] = useState<{ key: string; counts: Map<string, TopicWorkspaceCounts> | null; error: string | null } | null>(null)
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
@@ -475,10 +474,6 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
     refreshCounts()
     notifySuccess('Topic deleted.')
   }
-  const handleSorted = useCallback((topicId: string) => {
-    if (topicId === selectedId) setWorkspaceRevision((current) => current + 1)
-    refreshCounts()
-  }, [selectedId, refreshCounts])
   const sectionDirty: Record<NoteSection, boolean> = {
     topics: dirty || classificationDirty || nameDirty || subtopicsDirty || labelsDirty || !!topicName || !!newTopicCategory
       || newTopicTags.length > 0 || newTopicLabelDraft || newTopicRelevance !== null || newTopicOnHold || !!newTopicHoldComment,
@@ -519,7 +514,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
             </svg>
             <span>{label}</span>
             {id === 'buffer' && bufferHasNotes && (
-              <span className="small">{bufferStatus.count} {bufferStatus.count === 1 ? 'note' : 'notes'} to sort</span>
+              <span className="small">{bufferStatus.count} {bufferStatus.count === 1 ? 'note' : 'notes'}</span>
             )}
             {sectionDirty[id] && <span className="small">Unsaved changes</span>}
             {sectionError[id] && <span className="small">Load error</span>}
@@ -527,9 +522,8 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         ))}
       </nav>
       <div id="note-section-buffer" hidden={activeSection !== 'buffer'}>
-      <NoteBuffer userId={userId} topics={topics} topicsAvailable={!loading && topics.length > 0}
-        revision={bufferRevision} workspaceDirty={dirty || classificationDirty || subtopicsDirty} workspaceBusy={busy || classificationBusy || subtopicsBusy}
-        onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSorted={handleSorted} onSuccess={notifySuccess}
+      <NoteBuffer userId={userId} topics={topics} revision={bufferRevision}
+        onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSuccess={notifySuccess}
         onStatusChange={handleBufferStatus} />
       </div>
       <div id="note-section-check-out" hidden={activeSection !== 'check-out'}>
@@ -728,7 +722,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
                 </fieldset>
                 <div id="topic-workspace" tabIndex={-1} aria-label="Topic workspace" className="topic-subsection-heading">
                 <fieldset disabled={bufferBusy || classificationBusy || subtopicsBusy || deleteOpen}>
-                  <WindowsTopicWorkspace key={`${selectedTopic.topic.id}:${workspaceRevision}`} userId={userId} topicId={selectedTopic.topic.id}
+                  <WindowsTopicWorkspace key={selectedTopic.topic.id} userId={userId} topicId={selectedTopic.topic.id}
                     onDirtyChange={setDirty} onBusyChange={setBusy} onSuccess={notifySuccess} onBufferChange={refreshBuffer} onCountsChange={refreshCounts} />
                 </fieldset>
                 </div>

@@ -18,7 +18,8 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206030000_windows_topic_detachment.sql` and
 `supabase/migrations/20261206040000_things_to_check_out.sql` and
 `supabase/migrations/20261206050000_topic_check_out.sql` and
-`supabase/migrations/20261206060000_resource_up_next.sql` once in
+`supabase/migrations/20261206060000_resource_up_next.sql` and
+`supabase/migrations/20261206070000_remove_buffer_sorting.sql` once in
 the Supabase SQL editor. Create website-only topics on the Note Keeping page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
@@ -74,18 +75,17 @@ comment and HTTP(S) link. These entries are separate from the page-wide list and
 are deleted with the topic.
 Use the icon grid to switch between Note Keeping sections; Topics is shown first.
 Drafts and filters are retained when switching sections, and the grid indicates
-unsaved changes, load errors, and notes waiting to be sorted.
-The notes buffer tile is outlined when it contains notes to sort.
+unsaved changes, load errors, and notes in the buffer.
+The notes buffer tile is outlined when it contains notes.
 The **Things to check out** section is separate from topics. Add
 entries with a title, a required category, and optional priority (1–5),
 details, and HTTP(S) link. Create, rename, and delete its own categories;
 assigned categories cannot be deleted. Entries remain until deleted.
 
-The notes buffer is shared across topics and warns when
-notes need sorting. Add, edit, or delete notes, then choose a topic and move each
-note to its Learn section, Resources, or general notepad. Existing
-topic buffer notes retain their original topic as a suggested destination.
-Move Learn or Resources entries back to the shared buffer. Notepad changes require saving. Workspaces
+The notes buffer is shared across topics. Add, edit, or delete notes.
+Notes moved from a topic retain their original topic information.
+Move Learn or Resources entries to the shared buffer. Notes cannot be moved
+from the buffer to a topic. Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
 including after a rename. After a Windows topic is removed in the updated
 Windows app and saved to the cloud, it remains on the website without the
@@ -103,8 +103,7 @@ Mark one resource per topic as **Up next**; selecting another replaces it.
 You can clear the selection. Deleting the resource or moving it to the buffer
 also clears it. This selection is saved privately to your account.
 Added and last-edited times are shown; editing history for older entries is not
-available. Resource details stay with entries moved through the buffer and are
-added as text when moving them to a notepad.
+available. Resource details stay with entries moved to the buffer.
 
 ## To-do list
 
