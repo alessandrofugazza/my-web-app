@@ -101,9 +101,10 @@ function EntryFields({ id, fields, categories, disabled, onChange, onManageCateg
   )
 }
 
-export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess, onLoadErrorChange }: {
+export default function ThingsToCheckOut({ userId, onDirtyChange, onBusyChange, onSuccess, onLoadErrorChange }: {
   userId: string
   onDirtyChange: (dirty: boolean) => void
+  onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
   onLoadErrorChange: (error: string | null) => void
 }) {
@@ -129,6 +130,7 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onSuccess, onL
     || (editingCategory !== null && categoryName !== editingCategory.name)
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
   useEffect(() => { onLoadErrorChange(loadError) }, [loadError, onLoadErrorChange])
 
   useEffect(() => {

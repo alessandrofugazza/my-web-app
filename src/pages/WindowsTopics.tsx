@@ -262,9 +262,12 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const [bufferStatus, setBufferStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsStatus, setListsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsDirty, setListsDirty] = useState(false)
+  const [listsBusy, setListsBusy] = useState(false)
   const [projectsStatus, setProjectsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [projectsDirty, setProjectsDirty] = useState(false)
+  const [projectsBusy, setProjectsBusy] = useState(false)
   const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
+  const [checkOutBusy, setCheckOutBusy] = useState(false)
   const handleBufferStatus = useCallback((count: number | null, hasError: boolean) => {
     setBufferStatus({ count, hasError })
   }, [])
@@ -506,10 +509,20 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   const bufferHasNotes = bufferStatus.count !== null && bufferStatus.count > 0
   const hasLists = listsStatus.count !== null && listsStatus.count > 0
   const hasProjects = projectsStatus.count !== null && projectsStatus.count > 0
+  const saving = topicSaving || busy || bufferBusy || classificationBusy || nameBusy || subtopicsBusy
+    || labels.saving || newTopicLabelCreating || listsBusy || projectsBusy || checkOutBusy
 
   return (
     <div className="my-4">
       <ToastContainer position="bottom-end" className="position-fixed p-3" style={{ zIndex: 1100 }} aria-live="polite">
+        {saving && (
+          <Toast bg="primary" role="status">
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <Spinner as="span" animation="border" size="sm" aria-hidden="true" />
+              <span>Saving changes...</span>
+            </Toast.Body>
+          </Toast>
+        )}
         {notifications.map((notification) => (
           <Toast key={notification.id} bg="success" autohide delay={5000} role="status"
             onClose={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))}>
@@ -553,13 +566,16 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
         onStatusChange={handleBufferStatus} />
       </div>
       <div id="note-section-check-out" hidden={activeSection !== 'check-out'}>
-      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
+      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
+        onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
       </div>
       <div id="note-section-lists" hidden={activeSection !== 'lists'}>
-      <NoteLists userId={userId} onDirtyChange={setListsDirty} onSuccess={notifySuccess} onStatusChange={handleListsStatus} />
+      <NoteLists userId={userId} onDirtyChange={setListsDirty} onBusyChange={setListsBusy}
+        onSuccess={notifySuccess} onStatusChange={handleListsStatus} />
       </div>
       <div id="note-section-projects" hidden={activeSection !== 'projects'}>
-      <NoteProjects userId={userId} onDirtyChange={setProjectsDirty} onSuccess={notifySuccess} onStatusChange={handleProjectsStatus} />
+      <NoteProjects userId={userId} onDirtyChange={setProjectsDirty} onBusyChange={setProjectsBusy}
+        onSuccess={notifySuccess} onStatusChange={handleProjectsStatus} />
       </div>
       <div id="note-section-topics" hidden={activeSection !== 'topics'}>
       <section aria-labelledby="topics-heading">

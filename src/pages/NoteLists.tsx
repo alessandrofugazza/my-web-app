@@ -45,9 +45,10 @@ async function loadRows<T>(table: 'note_lists' | 'note_list_items', columns: str
   }
 }
 
-export default function NoteLists({ userId, onDirtyChange, onSuccess, onStatusChange }: {
+export default function NoteLists({ userId, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
   userId: string
   onDirtyChange: (dirty: boolean) => void
+  onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
   onStatusChange: (count: number | null, hasError: boolean) => void
 }) {
@@ -76,6 +77,7 @@ export default function NoteLists({ userId, onDirtyChange, onSuccess, onStatusCh
     || (!!editingItem && (editItemTitle !== editingItem.title || editItemComment !== (editingItem.comment ?? '')))
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
 
   useEffect(() => {
     let active = true

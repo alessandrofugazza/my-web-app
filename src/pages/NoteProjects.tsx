@@ -84,9 +84,10 @@ function PrioritySlider({ id, value, disabled, onChange }: {
   )
 }
 
-export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatusChange }: {
+export default function NoteProjects({ userId, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
   userId: string
   onDirtyChange: (dirty: boolean) => void
+  onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
   onStatusChange: (count: number | null, hasError: boolean) => void
 }) {
@@ -124,6 +125,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
       || editEntryPriority !== (editingEntry.priority?.toString() ?? '')))
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
 
   useEffect(() => {
     let active = true
