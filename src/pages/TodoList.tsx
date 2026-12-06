@@ -17,13 +17,14 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { filterTasks, isTodoRatingFilter } from './todoFilter'
 import type { TodoRatingFilter } from './todoFilter'
-import { sortTasks } from './todoSort'
+import { moveTask, sameSortValue, sortTasks } from './todoSort'
 import { getTodoStats } from './todoStats'
 import TodoSubtasks from './TodoSubtasks'
 import type { TodoSubtask } from './TodoSubtasks'
 import type { SortDirection, TodoSortField, TodoTask } from './todoSort'
 
 const fields = [
+  { value: 'manual', label: 'Manual order' },
   { value: 'created_at', label: 'Added date' },
   { value: 'title', label: 'Task' },
   { value: 'notes', label: 'Notes' },
@@ -32,7 +33,7 @@ const fields = [
   { value: 'status', label: 'Status' },
 ] satisfies { value: TodoSortField; label: string }[]
 
-const columns = 'id, title, notes, is_important, from_home, complexity, priority, status, created_at'
+const columns = 'id, title, notes, is_important, from_home, complexity, priority, status, created_at, manual_order'
 const completionDelayMs = 1200
 type TodoListType = 'regular' | 'daily'
 
@@ -143,12 +144,14 @@ function TodoListForUser({ userId, listType, onSuccess }: {
   const [editFromHome, setEditFromHome] = useState(false)
   const [editComplexity, setEditComplexity] = useState('')
   const [editPriority, setEditPriority] = useState('')
-  const [sortField, setSortField] = useState<TodoSortField>('created_at')
+  const [sortField, setSortField] = useState<TodoSortField>('manual')
   const [direction, setDirection] = useState<SortDirection>('asc')
   const [priorityFilter, setPriorityFilter] = useState<TodoRatingFilter>('all')
   const [complexityFilter, setComplexityFilter] = useState<TodoRatingFilter>('all')
   const [importantOnly, setImportantOnly] = useState(false)
   const [fromHomeOnly, setFromHomeOnly] = useState(false)
+  const draggedTaskId = useRef<string | null>(null)
+  const [dropHint, setDropHint] = useState<{ id: string; after: boolean } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -386,6 +389,33 @@ function TodoListForUser({ userId, listType, onSuccess }: {
     setSaving(false)
   }
 
+  async function reorderTasks(taskId: string, targetId: string, after: boolean) {
+    if (saving || pendingDoneIds.size > 0) return
+    const source = tasks.find((task) => task.id === taskId)
+    const target = tasks.find((task) => task.id === targetId)
+    if (!source || !target || taskId === targetId ||
+      (source.status === 'done') !== (target.status === 'done') ||
+      !sameSortValue(source, target, sortField)) return
+
+    const currentOrder = sortTasks(tasks, 'manual', 'asc')
+    const reordered = moveTask(tasks, taskId, targetId, after)
+    if (reordered.every((task, index) => task.id === currentOrder[index].id)) return
+    setSaving(true)
+    setError(null)
+    const { error: saveError } = await supabase.rpc('reorder_todo_tasks', {
+      p_list_type: listType,
+      p_task_ids: reordered.map((task) => task.id),
+    })
+    if (saveError) {
+      setError(`Failed to reorder tasks: ${saveError.message}`)
+    } else {
+      const positions = new Map(reordered.map((task, index) => [task.id, index + 1]))
+      setTasks((current) => current.map((task) => ({ ...task, manual_order: positions.get(task.id) ?? task.manual_order })))
+      onSuccess('Task order saved.')
+    }
+    setSaving(false)
+  }
+
   const stats = getTodoStats(tasks)
   const sortedTasks = filterTasks(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter, importantOnly, fromHomeOnly)
   const importantCount = tasks.filter((task) => task.is_important).length
@@ -398,19 +428,89 @@ function TodoListForUser({ userId, listType, onSuccess }: {
     subtasksByTask.set(subtask.task_id, group)
   }
 
+  function canDropOn(target: TodoTask) {
+    const source = tasks.find((task) => task.id === draggedTaskId.current)
+    return !saving && pendingDoneIds.size === 0 && source && source.id !== target.id &&
+      (source.status === 'done') === (target.status === 'done') &&
+      sameSortValue(source, target, sortField)
+  }
+
   function renderTasks(sectionTasks: TodoTask[], emptyMessage: string) {
     if (sectionTasks.length === 0) return <p className="text-secondary mb-0">{emptyMessage}</p>
     return (
       <ListGroup>
-        {sectionTasks.map((task) => {
+        {sectionTasks.map((task, index) => {
           const taskSubtasks = subtasksByTask.get(task.id) ?? []
           const unfinished = taskSubtasks.filter((subtask) => !subtask.is_done).length
           const completing = pendingDoneIds.has(task.id)
+          const canReorder = !saving && pendingDoneIds.size === 0
+          const previous = sectionTasks[index - 1]
+          const next = sectionTasks[index + 1]
+          const canMoveUp = !!previous && sameSortValue(task, previous, sortField)
+          const canMoveDown = !!next && sameSortValue(task, next, sortField)
+          const canDrag = canReorder && (canMoveUp || canMoveDown)
           return (
-          <ListGroup.Item key={task.id} className={completing ? 'todo-completing' : undefined}>
+          <ListGroup.Item
+            key={task.id}
+            className={[
+              completing ? 'todo-completing' : '',
+              dropHint?.id === task.id ? (dropHint.after ? 'todo-drop-after' : 'todo-drop-before') : '',
+            ].filter(Boolean).join(' ')}
+            onDragOver={(event) => {
+              if (!canDropOn(task)) return
+              event.preventDefault()
+              event.dataTransfer.dropEffect = 'move'
+              const bounds = event.currentTarget.getBoundingClientRect()
+              const after = event.clientY >= bounds.top + bounds.height / 2
+              setDropHint((current) => current?.id === task.id && current.after === after ? current : { id: task.id, after })
+            }}
+            onDragLeave={(event) => {
+              if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropHint(null)
+            }}
+            onDrop={(event) => {
+              const taskId = draggedTaskId.current
+              if (!canDropOn(task) || !taskId) return
+              event.preventDefault()
+              const bounds = event.currentTarget.getBoundingClientRect()
+              const after = event.clientY >= bounds.top + bounds.height / 2
+              draggedTaskId.current = null
+              setDropHint(null)
+              void reorderTasks(taskId, task.id, after)
+            }}
+          >
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div className="text-break">
                 <div className="d-flex flex-wrap align-items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline-secondary"
+                    draggable={canDrag}
+                    disabled={!canDrag}
+                    aria-label={`Drag to reorder: ${task.title}`}
+                    title={canDrag ? 'Drag to reorder' : !canReorder ? 'Wait until task changes are saved' : 'No other tasks with the same sort value in this section'}
+                    className="todo-drag-handle"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', task.id)
+                      draggedTaskId.current = task.id
+                    }}
+                    onDragEnd={() => { draggedTaskId.current = null; setDropHint(null) }}
+                  >
+                    <span aria-hidden="true">⋮⋮</span>
+                  </Button>
+                  <Button type="button" size="sm" variant="outline-secondary"
+                    aria-label={`Move ${task.title} up`}
+                    disabled={!canReorder || !canMoveUp}
+                    onClick={() => previous && void reorderTasks(task.id, previous.id, false)}>
+                    ↑
+                  </Button>
+                  <Button type="button" size="sm" variant="outline-secondary"
+                    aria-label={`Move ${task.title} down`}
+                    disabled={!canReorder || !canMoveDown}
+                    onClick={() => next && void reorderTasks(task.id, next.id, true)}>
+                    ↓
+                  </Button>
                   <strong>{task.title}</strong>
                   <Button
                     type="button"
@@ -587,7 +687,7 @@ function TodoListForUser({ userId, listType, onSuccess }: {
             <Col sm={6} md={3}>
               <Form.Group controlId={`${listType}-todo-direction`}>
                 <Form.Label>Order</Form.Label>
-                <Form.Select value={direction} onChange={(event) => setDirection(event.target.value === 'desc' ? 'desc' : 'asc')}>
+                <Form.Select value={sortField === 'manual' ? 'asc' : direction} disabled={sortField === 'manual'} onChange={(event) => setDirection(event.target.value === 'desc' ? 'desc' : 'asc')}>
                   <option value="asc">{sortField === 'created_at' ? 'Oldest first' : 'Ascending'}</option>
                   <option value="desc">{sortField === 'created_at' ? 'Newest first' : 'Descending'}</option>
                 </Form.Select>
@@ -622,6 +722,10 @@ function TodoListForUser({ userId, listType, onSuccess }: {
             checked={importantOnly} onChange={(event) => setImportantOnly(event.target.checked)} />
           <Form.Check id={`${listType}-todo-from-home-filter`} className="mb-3" label="Only tasks from home"
             checked={fromHomeOnly} onChange={(event) => setFromHomeOnly(event.target.checked)} />
+          <p className="text-secondary small">
+            Drag the handle or use the arrow buttons to reorder tasks. Choose Manual order to move any tasks within a section;
+            other sorts allow reordering tasks with the same sort value.
+          </p>
           {loading ? (
             <Spinner animation="border" role="status"><span className="visually-hidden">Loading tasks...</span></Spinner>
           ) : loadFailed ? (

@@ -112,13 +112,20 @@ editor, followed by `supabase/migrations/20261202032500_todo_task_notes.sql`,
 `supabase/migrations/20261202051000_daily_todo_tasks.sql`,
 `supabase/migrations/20261202060000_todo_subtasks.sql`,
 `supabase/migrations/20261206080000_todo_important.sql`,
-`supabase/migrations/20261206090000_todo_from_home.sql`, and
-`supabase/migrations/20261206100000_todo_from_home_default.sql`,
+`supabase/migrations/20261206090000_todo_from_home.sql`,
+`supabase/migrations/20261206100000_todo_from_home_default.sql`, and
+`supabase/migrations/20261206110000_todo_manual_order.sql`,
 before using the To-do page. Each signed-in user has separate ongoing and daily
 lists. The daily list never resets automatically: its Reset completed tasks button
 returns completed daily tasks to To do, leaving in-progress tasks and all task
 details unchanged. The ongoing list is unaffected. Add and edit tasks with optional notes, set their status,
 and sort by added date, title, notes, complexity, priority, or status in either direction.
+The default sort is Manual order. Drag a task's handle or use its arrow buttons to reorder
+tasks within the remaining or done section. The saved order is also used to
+break ties in the other sorts, regardless of sort direction. In those sorts,
+only tasks with the same sort value can be moved relative to each other. Filters can be
+used while reordering; hidden tasks keep their relative order. New tasks are
+added at the end of the manual order.
 Mark tasks important when adding or editing them, or toggle the Important button
 in the list. Important tasks are highlighted and counted, and the Only important
 tasks filter works alongside the priority and complexity filters in both lists.
