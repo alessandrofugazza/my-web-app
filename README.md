@@ -3,14 +3,15 @@
 ## Life
 
 Run `supabase/migrations/20261206160000_life_todos.sql` followed by
-`supabase/migrations/20261206170000_life_todo_sections.sql` in the Supabase SQL
+`supabase/migrations/20261206170000_life_todo_sections.sql` and
+`supabase/migrations/20261206190000_life_todo_comments.sql` in the Supabase SQL
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, and No hurry each have their own section. Add an
 action in its section. Existing actions with a classification are placed in the
 matching section; those without one appear in Unsorted. Add, edit, complete,
-reopen, or delete actions, with an
-optional priority rating from 1 to 5 and independent priority and on-hold flags.
+reopen, or delete actions, with an optional comment, an optional priority rating
+from 1 to 5, and independent priority and on-hold flags.
 
 ## Note Keeping
 

@@ -8,6 +8,8 @@ import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import { useAuth } from '../AuthContext'
+import CommentInput from '../components/CommentInput'
+import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
@@ -16,6 +18,7 @@ import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
 interface LifeTodo {
   id: string
   title: string
+  comment: string | null
   section: LifeTodoSection
   priority: number | null
   is_priority: boolean
@@ -24,11 +27,11 @@ interface LifeTodo {
   revision: string
 }
 
-const columns = 'id, title, section, priority, is_priority, on_hold, completed, revision'
+const columns = 'id, title, section, comment, priority, is_priority, on_hold, completed, revision'
 
 function fieldsFor(todo: LifeTodo): LifeTodoFields {
   return {
-    title: todo.title, section: todo.section, priority: todo.priority?.toString() ?? '',
+    title: todo.title, section: todo.section, comment: todo.comment ?? '', priority: todo.priority?.toString() ?? '',
     isPriority: todo.is_priority, onHold: todo.on_hold,
   }
 }
@@ -45,6 +48,11 @@ function ActionFields({ id, fields, disabled, onChange }: {
         <Form.Label>Action</Form.Label>
         <Form.Control required maxLength={200} value={fields.title} disabled={disabled}
           onChange={(event) => onChange({ ...fields, title: event.target.value })} />
+      </Form.Group>
+      <Form.Group controlId={`${id}-comment`} className="mt-2">
+        <Form.Label>Comment (optional)</Form.Label>
+        <CommentInput value={fields.comment} maxLength={2000} disabled={disabled}
+          onChange={(comment) => onChange({ ...fields, comment })} />
       </Form.Group>
       <Form.Group controlId={`${id}-rating`} className="mt-2">
         <Form.Label>Priority rating (optional)</Form.Label>
@@ -117,7 +125,7 @@ function LifeTodos({ userId }: { userId: string }) {
     setSuccess(null)
     const result = todo
       ? await supabase.from('life_todos').update({
-        title: validated.values.title, priority: validated.values.priority,
+        title: validated.values.title, comment: validated.values.comment, priority: validated.values.priority,
         is_priority: validated.values.is_priority, on_hold: validated.values.on_hold,
       })
         .eq('user_id', userId).eq('id', todo.id).eq('revision', todo.revision)
@@ -193,6 +201,7 @@ function LifeTodos({ userId }: { userId: string }) {
               <>
                 <Form.Check id={`life-completed-${todo.id}`} label={todo.title} checked={todo.completed}
                   disabled={saving || editing !== null} onChange={() => void toggle(todo, 'completed')} />
+                {todo.comment && <CommentBlock text={todo.comment} />}
                 <div className="d-flex flex-wrap gap-2 mt-2">
                   {todo.priority !== null && <Badge bg="secondary">Rating: {todo.priority}/5</Badge>}
                   {todo.is_priority && <Badge bg="warning" text="dark">Priority</Badge>}
