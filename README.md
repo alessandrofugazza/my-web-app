@@ -115,8 +115,9 @@ Resources have a title, optional comment, relevance (1–5), HTTP(S) link, quote
 and source. Each topic has its own editable source list; add sources directly
 while entering or editing a resource. Removing a source from the list preserves
 its name on existing entries. Less important resources have their own subsection
-with the same fields and can be moved to or from the regular list. The resource
-count includes both lists.
+without a relevance rating and can be moved to or from the regular list. A
+previously saved rating is retained when a resource is moved. The resource count
+includes both lists.
 Mark one resource per topic as **Up next**; selecting another replaces it.
 Only regular resources can be marked **Up next**. You can clear the selection.
 Deleting the resource or moving it to the buffer or less important resources

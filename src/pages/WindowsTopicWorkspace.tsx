@@ -58,18 +58,19 @@ function resourceFieldsFor(entry: Entry): ResourceDetails {
   }
 }
 
-function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }: {
+function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true, checkOutLimits = false }: {
   id: string
   fields: ResourceFields
   onChange: (value: ResourceFields) => void
   disabled: boolean
   showRelevance?: boolean
+  checkOutLimits?: boolean
 }) {
   return (
     <>
       <Form.Group controlId={`${id}-comment`} className="mt-2">
         <Form.Label>Comment (optional)</Form.Label>
-        <CommentInput value={fields.comment} disabled={disabled} maxLength={showRelevance ? undefined : 2000}
+        <CommentInput value={fields.comment} disabled={disabled} maxLength={checkOutLimits ? 2000 : undefined}
           onChange={(comment) => onChange({ ...fields, comment })} />
       </Form.Group>
       {showRelevance && <Form.Group controlId={`${id}-relevance`} className="mt-2">
@@ -82,7 +83,7 @@ function ResourceInputs({ id, fields, onChange, disabled, showRelevance = true }
       </Form.Group>}
       <Form.Group controlId={`${id}-link`} className="mt-2">
         <Form.Label>Link (optional)</Form.Label>
-        <Form.Control type="url" placeholder="https://example.com" value={fields.link} disabled={disabled} maxLength={showRelevance ? undefined : 2048}
+        <Form.Control type="url" placeholder="https://example.com" value={fields.link} disabled={disabled} maxLength={checkOutLimits ? 2048 : undefined}
           onChange={(event) => onChange({ ...fields, link: event.target.value })} />
       </Form.Group>
     </>
@@ -489,14 +490,15 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
               </Form.Group>
               {resourceSection && <>
                 <ResourceInputs id={`new-${section.id}`} fields={currentDraft}
-                  onChange={(fields) => setCurrentDraft((current) => ({ ...current, ...fields }))} disabled={saving} />
+                  onChange={(fields) => setCurrentDraft((current) => ({ ...current, ...fields }))} disabled={saving}
+                  showRelevance={section.id === 'sources'} />
                 <ResourceProvenanceInputs id={`new-${section.id}`} fields={currentDraft} sources={sources} retainedName={null}
                   sourceDraft={sourceDrafts[sourceTarget]} disabled={saving}
                   onChange={setCurrentDraft}
                   onSourceDraftChange={(value) => setSourceDrafts((current) => ({ ...current, [sourceTarget]: value }))}
                   onAddSource={() => void addSource(sourceTarget)} />
               </>}
-              {section.id === 'check_out' && <ResourceInputs id="new-topic-check-out" fields={checkOutDraft} onChange={setCheckOutDraft} disabled={saving} showRelevance={false} />}
+              {section.id === 'check_out' && <ResourceInputs id="new-topic-check-out" fields={checkOutDraft} onChange={setCheckOutDraft} disabled={saving} showRelevance={false} checkOutLimits />}
               <Button type="submit" className="mt-2" disabled={saving}>Add</Button>
             </Form>
             {entries.filter((entry) => entry.section === section.id).length === 0 ? (
@@ -525,7 +527,8 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                         </Form.Group>
                         {resourceSection && <>
                           <ResourceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit}
-                            onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving} />
+                            onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving}
+                            showRelevance={section.id === 'sources'} />
                           <ResourceProvenanceInputs id={`edit-resource-${entry.id}`} fields={resourceEdit} sources={sources}
                             retainedName={!entry.resource_source_id ? entry.resource_source_name : null}
                             sourceDraft={sourceDrafts.edit} disabled={saving} onChange={setResourceEdit}
@@ -533,7 +536,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                             onAddSource={() => void addSource('edit')} />
                         </>}
                         {section.id === 'check_out' && <ResourceInputs id={`edit-topic-check-out-${entry.id}`} fields={resourceEdit}
-                          onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving} showRelevance={false} />}
+                          onChange={(fields) => setResourceEdit((current) => ({ ...current, ...fields }))} disabled={saving} showRelevance={false} checkOutLimits />}
                         <div className="d-flex gap-2 mt-2">
                           <Button type="submit" size="sm" disabled={saving}>Save</Button>
                           <Button type="button" size="sm" variant="outline-secondary" disabled={saving}
@@ -549,7 +552,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
                         {entry.resource_comment && <CommentBlock text={entry.resource_comment} />}
                         {entry.resource_quote && <CommentBlock label="Quote" text={entry.resource_quote} />}
                         {entry.resource_source_name && <div className="text-break">Source: {entry.resource_source_name}</div>}
-                        {entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
+                        {section.id !== 'less_relevant_sources' && entry.resource_relevance !== null && <div>Relevance: {entry.resource_relevance}/5</div>}
                         {entry.resource_link && (
                           <div className="text-break">Link: {resourceValues({ comment: '', relevance: '', link: entry.resource_link }).error
                             ? entry.resource_link
