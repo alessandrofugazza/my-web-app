@@ -131,6 +131,8 @@ unchecking an unfinished subtask reopens a completed parent. Daily reset leaves
 subtask completion unchanged.
 Check In progress or Done to set the status; uncheck it to return to To do.
 Newly completed tasks briefly fade before moving to Done; failed saves leave them in place.
+Successful task and subtask changes and daily resets show confirmation toasts;
+errors remain visible.
 Done tasks appear in a separate section. The remaining-task summary counts
 both To do and In progress tasks by status, priority, and complexity, including TBD.
 Complexity and priority are optional values from 1 to 5; unspecified values

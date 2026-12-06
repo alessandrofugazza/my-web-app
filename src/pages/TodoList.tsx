@@ -11,6 +11,8 @@ import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
 import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
+import Toast from 'react-bootstrap/Toast'
+import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { filterTasks, isTodoRatingFilter } from './todoFilter'
@@ -113,7 +115,11 @@ function RatingSlider({ id, label, value, onChange }: {
   )
 }
 
-function TodoListForUser({ userId, listType }: { userId: string; listType: TodoListType }) {
+function TodoListForUser({ userId, listType, onSuccess }: {
+  userId: string
+  listType: TodoListType
+  onSuccess: (message: string) => void
+}) {
   const [tasks, setTasks] = useState<TodoTask[]>([])
   const [subtasks, setSubtasks] = useState<TodoSubtask[]>([])
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
@@ -123,7 +129,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [pendingDoneIds, setPendingDoneIds] = useState<Set<string>>(new Set())
   const pendingCompletions = useRef(new Map<string, Promise<boolean>>())
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
@@ -171,7 +176,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     }
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const { data, error: saveError } = await supabase.from('todo_tasks').insert({
       user_id: userId,
       list_type: listType,
@@ -192,6 +196,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       setFromHome(true)
       setComplexity('')
       setPriority('')
+      onSuccess('Task added.')
     }
     setSaving(false)
   }
@@ -199,7 +204,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'is_important' | 'from_home' | 'complexity' | 'priority' | 'status'>>) {
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const { data, error: saveError } = await supabase.from('todo_tasks')
       .update(changes).eq('id', taskId).eq('user_id', userId).eq('list_type', listType).select(columns).single()
     if (saveError) {
@@ -208,6 +212,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       return false
     }
     setTasks((current) => current.map((task) => task.id === taskId ? data : task))
+    onSuccess('Task updated.')
     setSaving(false)
     return true
   }
@@ -216,7 +221,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     if (pendingCompletions.current.has(taskId)) return
     setPendingDoneIds((current) => new Set(current).add(taskId))
     setError(null)
-    setSuccess(null)
 
     async function saveCompletion() {
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -229,6 +233,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       } else {
         await delay
         setTasks((current) => current.map((task) => task.id === taskId ? data : task))
+        onSuccess('Task completed.')
       }
       setPendingDoneIds((current) => {
         const next = new Set(current)
@@ -261,7 +266,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     }
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const { data, error: saveError } = await supabase.from('todo_subtasks')
       .insert({ task_id: taskId, user_id: userId, title: trimmed })
       .select('id, task_id, title, is_done, created_at').single()
@@ -271,6 +275,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       return false
     }
     setSubtasks((current) => [...current, data])
+    onSuccess('Subtask added.')
     await refreshParent(taskId)
     setSaving(false)
     return true
@@ -286,7 +291,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     }
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const { data, error: saveError } = await supabase.from('todo_subtasks')
       .update(changes).eq('id', subtaskId).eq('task_id', taskId).eq('user_id', userId)
       .select('id, task_id, title, is_done, created_at').single()
@@ -296,6 +300,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       return false
     }
     setSubtasks((current) => current.map((subtask) => subtask.id === subtaskId ? data : subtask))
+    onSuccess('Subtask updated.')
     if (changes.is_done === false) await refreshParent(taskId)
     setSaving(false)
     return true
@@ -304,7 +309,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   async function deleteSubtask(taskId: string, subtaskId: string) {
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const { error: deleteError } = await supabase.from('todo_subtasks').delete()
       .eq('id', subtaskId).eq('task_id', taskId).eq('user_id', userId).select('id').single()
     if (deleteError) {
@@ -313,6 +317,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       return false
     }
     setSubtasks((current) => current.filter((subtask) => subtask.id !== subtaskId))
+    onSuccess('Subtask deleted.')
     setSaving(false)
     return true
   }
@@ -349,7 +354,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   async function resetCompleted() {
     setSaving(true)
     setError(null)
-    setSuccess(null)
     const completionResults = await Promise.all(pendingCompletions.current.values())
     if (completionResults.some((completed) => !completed)) {
       setError('A task could not be completed. Review it before resetting daily tasks.')
@@ -376,7 +380,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     } else {
       setTasks(result.tasks)
       setSubtasks(subtaskResult.subtasks)
-      setSuccess(count === null ? 'Daily tasks reset.' : `Reset ${count} completed daily task${count === 1 ? '' : 's'}.`)
+      onSuccess(count === null ? 'Daily tasks reset.' : `Reset ${count} completed daily task${count === 1 ? '' : 's'}.`)
     }
     setLoading(false)
     setSaving(false)
@@ -501,7 +505,6 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   return (
     <div className="my-4">
       {error && !editing && !confirmReset && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
-      {success && <Alert variant="success" dismissible onClose={() => setSuccess(null)}>{success}</Alert>}
       {listType === 'daily' && (
         <div className="d-flex flex-wrap align-items-center gap-3 mb-4">
           <Button variant="outline-primary" disabled={loading || loadFailed || saving || stats.done === 0} onClick={() => { setError(null); setConfirmReset(true) }}>
@@ -686,16 +689,34 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
 
 function TodoList() {
   const { session } = useAuth()
+  const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
+  const nextNotificationId = useRef(0)
+  function notifySuccess(message: string) {
+    const id = nextNotificationId.current++
+    setNotifications((current) => [...current, { id, message }])
+  }
   if (!session) return null
   return (
     <div className="my-4">
+      <ToastContainer position="bottom-end" className="position-fixed p-3" style={{ zIndex: 1100 }} aria-live="polite">
+        {notifications.map((notification) => (
+          <Toast key={notification.id} bg="success" autohide delay={5000} role="status"
+            onClose={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))}>
+            <Toast.Body className="text-white d-flex justify-content-between align-items-start gap-3">
+              <span>{notification.message}</span>
+              <button type="button" className="btn-close btn-close-white" aria-label="Dismiss notification"
+                onClick={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))} />
+            </Toast.Body>
+          </Toast>
+        ))}
+      </ToastContainer>
       <h1 className="mb-4 text-center">To-do list</h1>
       <Tabs key={session.user.id} defaultActiveKey="regular" id="todo-list-tabs" mountOnEnter>
         <Tab eventKey="regular" title="Ongoing tasks">
-          <TodoListForUser userId={session.user.id} listType="regular" />
+          <TodoListForUser userId={session.user.id} listType="regular" onSuccess={notifySuccess} />
         </Tab>
         <Tab eventKey="daily" title="Daily tasks">
-          <TodoListForUser userId={session.user.id} listType="daily" />
+          <TodoListForUser userId={session.user.id} listType="daily" onSuccess={notifySuccess} />
         </Tab>
       </Tabs>
     </div>
