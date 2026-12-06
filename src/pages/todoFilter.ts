@@ -17,7 +17,8 @@ export function filterTasks(
   priority: TodoRatingFilter,
   complexity: TodoRatingFilter,
   importantOnly: boolean,
+  fromHomeOnly: boolean,
 ): TodoTask[] {
   return tasks.filter((task) => matchesRating(task.priority, priority) && matchesRating(task.complexity, complexity)
-    && (!importantOnly || task.is_important))
+    && (!importantOnly || task.is_important) && (!fromHomeOnly || task.from_home))
 }

@@ -30,7 +30,7 @@ const fields = [
   { value: 'status', label: 'Status' },
 ] satisfies { value: TodoSortField; label: string }[]
 
-const columns = 'id, title, notes, is_important, complexity, priority, status, created_at'
+const columns = 'id, title, notes, is_important, from_home, complexity, priority, status, created_at'
 const completionDelayMs = 1200
 type TodoListType = 'regular' | 'daily'
 
@@ -128,12 +128,14 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [important, setImportant] = useState(false)
+  const [fromHome, setFromHome] = useState(true)
   const [complexity, setComplexity] = useState('')
   const [priority, setPriority] = useState('')
   const [editing, setEditing] = useState<TodoTask | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [editImportant, setEditImportant] = useState(false)
+  const [editFromHome, setEditFromHome] = useState(false)
   const [editComplexity, setEditComplexity] = useState('')
   const [editPriority, setEditPriority] = useState('')
   const [sortField, setSortField] = useState<TodoSortField>('created_at')
@@ -141,6 +143,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   const [priorityFilter, setPriorityFilter] = useState<TodoRatingFilter>('all')
   const [complexityFilter, setComplexityFilter] = useState<TodoRatingFilter>('all')
   const [importantOnly, setImportantOnly] = useState(false)
+  const [fromHomeOnly, setFromHomeOnly] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -175,6 +178,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       title: title.trim(),
       notes: notes.trim() || null,
       is_important: important,
+      from_home: fromHome,
       complexity: complexity ? Number(complexity) : null,
       priority: priority ? Number(priority) : null,
     }).select(columns).single()
@@ -185,13 +189,14 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       setTitle('')
       setNotes('')
       setImportant(false)
+      setFromHome(true)
       setComplexity('')
       setPriority('')
     }
     setSaving(false)
   }
 
-  async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'is_important' | 'complexity' | 'priority' | 'status'>>) {
+  async function updateTask(taskId: string, changes: Partial<Pick<TodoTask, 'title' | 'notes' | 'is_important' | 'from_home' | 'complexity' | 'priority' | 'status'>>) {
     setSaving(true)
     setError(null)
     setSuccess(null)
@@ -317,6 +322,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
     setEditTitle(task.title)
     setEditNotes(task.notes ?? '')
     setEditImportant(task.is_important)
+    setEditFromHome(task.from_home)
     setEditComplexity(task.complexity?.toString() ?? '')
     setEditPriority(task.priority?.toString() ?? '')
     setError(null)
@@ -333,6 +339,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
       title: editTitle.trim(),
       notes: editNotes.trim() || null,
       is_important: editImportant,
+      from_home: editFromHome,
       complexity: editComplexity ? Number(editComplexity) : null,
       priority: editPriority ? Number(editPriority) : null,
     })
@@ -376,7 +383,7 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
   }
 
   const stats = getTodoStats(tasks)
-  const sortedTasks = filterTasks(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter, importantOnly)
+  const sortedTasks = filterTasks(sortTasks(tasks, sortField, direction), priorityFilter, complexityFilter, importantOnly, fromHomeOnly)
   const importantCount = tasks.filter((task) => task.is_important).length
   const remainingTasks = sortedTasks.filter((task) => task.status !== 'done')
   const completedTasks = sortedTasks.filter((task) => task.status === 'done')
@@ -411,6 +418,17 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
                     onClick={() => void updateTask(task.id, { is_important: !task.is_important })}
                   >
                     <span aria-hidden="true">{task.is_important ? '★' : '☆'}</span> Important
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={task.from_home ? 'info' : 'outline-secondary'}
+                    aria-label={`From home: ${task.title}`}
+                    aria-pressed={task.from_home}
+                    disabled={saving || completing}
+                    onClick={() => void updateTask(task.id, { from_home: !task.from_home })}
+                  >
+                    From home
                   </Button>
                 </div>
                 {task.notes && <div className="mt-1" style={{ whiteSpace: 'pre-wrap' }}>{task.notes}</div>}
@@ -506,6 +524,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
             </Form.Group>
             <Form.Check id={`${listType}-todo-important`} className="mb-3" label="Important"
               checked={important} onChange={(event) => setImportant(event.target.checked)} />
+            <Form.Check id={`${listType}-todo-from-home`} className="mb-3" label="From home"
+              checked={fromHome} onChange={(event) => setFromHome(event.target.checked)} />
             <Row className="g-3 align-items-end">
               <Col sm={6} md={4}>
                 <RatingSlider id={`${listType}-todo-complexity`} label="Complexity" value={complexity} onChange={setComplexity} />
@@ -597,6 +617,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
           </Row>
           <Form.Check id={`${listType}-todo-important-filter`} className="mb-3" label="Only important tasks"
             checked={importantOnly} onChange={(event) => setImportantOnly(event.target.checked)} />
+          <Form.Check id={`${listType}-todo-from-home-filter`} className="mb-3" label="Only tasks from home"
+            checked={fromHomeOnly} onChange={(event) => setFromHomeOnly(event.target.checked)} />
           {loading ? (
             <Spinner animation="border" role="status"><span className="visually-hidden">Loading tasks...</span></Spinner>
           ) : loadFailed ? (
@@ -605,11 +627,11 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
             <>
               <section aria-labelledby={`${listType}-remaining-tasks-heading`}>
                 <h3 id={`${listType}-remaining-tasks-heading`} className="h5">To do and in progress ({remainingTasks.length})</h3>
-                {renderTasks(remainingTasks, importantOnly ? 'No important remaining tasks match the filters.' : 'No remaining tasks.')}
+                {renderTasks(remainingTasks, importantOnly || fromHomeOnly ? 'No remaining tasks match the filters.' : 'No remaining tasks.')}
               </section>
               <section aria-labelledby={`${listType}-completed-tasks-heading`} className="mt-4">
                 <h3 id={`${listType}-completed-tasks-heading`} className="h5">Done ({completedTasks.length})</h3>
-                {renderTasks(completedTasks, importantOnly ? 'No important completed tasks match the filters.' : 'No completed tasks.')}
+                {renderTasks(completedTasks, importantOnly || fromHomeOnly ? 'No completed tasks match the filters.' : 'No completed tasks.')}
               </section>
             </>
           )}
@@ -645,6 +667,8 @@ function TodoListForUser({ userId, listType }: { userId: string; listType: TodoL
             </Form.Group>
             <Form.Check id={`${listType}-edit-todo-important`} className="mb-3" label="Important"
               checked={editImportant} onChange={(event) => setEditImportant(event.target.checked)} />
+            <Form.Check id={`${listType}-edit-todo-from-home`} className="mb-3" label="From home"
+              checked={editFromHome} onChange={(event) => setEditFromHome(event.target.checked)} />
             <Row className="g-3">
               <Col sm={6}><RatingSlider id="edit-todo-complexity" label="Complexity" value={editComplexity} onChange={setEditComplexity} /></Col>
               <Col sm={6}><RatingSlider id="edit-todo-priority" label="Priority" value={editPriority} onChange={setEditPriority} /></Col>
