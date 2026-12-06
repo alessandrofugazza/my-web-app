@@ -56,6 +56,34 @@ async function loadProjectRows<T>(table: 'note_projects' | 'note_project_entries
   }
 }
 
+function PrioritySlider({ id, value, disabled, onChange }: {
+  id: string
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
+}) {
+  return (
+    <Form.Group controlId={id}>
+      <div className="d-flex justify-content-between align-items-center gap-2">
+        <Form.Label>Priority: {value || 'Not set'}</Form.Label>
+        <Button type="button" variant="link" size="sm" disabled={disabled || value === ''}
+          onClick={() => onChange('')} aria-label="Clear priority">Clear</Button>
+      </div>
+      <Form.Range min={1} max={5} step={1} value={value || '1'} disabled={disabled}
+        aria-valuetext={value || 'Not set'}
+        onPointerDown={(event) => {
+          if (value === '' && event.button === 0) onChange(event.currentTarget.value)
+        }}
+        onKeyDown={(event) => {
+          if (value === '' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+            onChange(event.currentTarget.value)
+          }
+        }}
+        onChange={(event) => onChange(event.target.value)} />
+    </Form.Group>
+  )
+}
+
 export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatusChange }: {
   userId: string
   onDirtyChange: (dirty: boolean) => void
@@ -344,14 +372,8 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                                       <CommentInput value={editEntryComment} maxLength={2000} disabled={saving}
                                         onChange={setEditEntryComment} aria-label="Project entry comment" />
                                     </Form.Group>
-                                    <Form.Group controlId={`edit-project-entry-priority-${entry.id}`} className="mb-2">
-                                      <Form.Label>Priority <span className="text-secondary">(optional)</span></Form.Label>
-                                      <Form.Select value={editEntryPriority} disabled={saving}
-                                        onChange={(event) => setEditEntryPriority(event.target.value)}>
-                                        <option value="">No priority</option>
-                                        {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
-                                      </Form.Select>
-                                    </Form.Group>
+                                    <PrioritySlider id={`edit-project-entry-priority-${entry.id}`} value={editEntryPriority}
+                                      disabled={saving} onChange={setEditEntryPriority} />
                                     <div className="d-flex gap-2">
                                       <Button size="sm" type="submit" disabled={saving}>Save entry</Button>
                                       <Button size="sm" type="button" variant="outline-secondary" disabled={saving}
@@ -395,14 +417,8 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                               <CommentInput value={entryComment} maxLength={2000} disabled={saving}
                                 onChange={setEntryComment} aria-label="Project entry comment" />
                             </Form.Group>
-                            <Form.Group controlId={`new-project-entry-priority-${project.id}`} className="mb-2">
-                              <Form.Label>Priority <span className="text-secondary">(optional)</span></Form.Label>
-                              <Form.Select value={entryPriority} disabled={saving}
-                                onChange={(event) => setEntryPriority(event.target.value)}>
-                                <option value="">No priority</option>
-                                {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
-                              </Form.Select>
-                            </Form.Group>
+                            <PrioritySlider id={`new-project-entry-priority-${project.id}`} value={entryPriority}
+                              disabled={saving} onChange={setEntryPriority} />
                             <div className="d-flex gap-2">
                               <Button size="sm" type="submit" disabled={saving}>Add entry</Button>
                               <Button size="sm" type="button" variant="outline-secondary" disabled={saving}
