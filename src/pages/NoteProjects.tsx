@@ -297,6 +297,8 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                 const activeSection = activeSections[project.id] ?? 'ideas'
                 const sectionEntries = entries.filter((entry) =>
                   entry.project_id === project.id && entry.section === activeSection)
+                  .sort((left, right) => (left.priority ?? 6) - (right.priority ?? 6)
+                    || left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id))
                 return (
                   <Card key={project.id} className="border-secondary">
                     <Card.Header className="d-flex flex-wrap justify-content-between align-items-center gap-2">
