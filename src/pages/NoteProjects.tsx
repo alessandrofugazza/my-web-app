@@ -34,11 +34,12 @@ interface ProjectEntry {
   section: ProjectSection
   title: string
   comment: string | null
+  priority: number | null
   created_at: string
 }
 
 const projectColumns = 'id, title, description, created_at'
-const entryColumns = 'id, project_id, section, title, comment, created_at'
+const entryColumns = 'id, project_id, section, title, comment, priority, created_at'
 
 async function loadProjectRows<T>(table: 'note_projects' | 'note_project_entries', columns: string, userId: string) {
   const rows: T[] = []
@@ -76,9 +77,11 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
   const [addingEntry, setAddingEntry] = useState<{ projectId: string; section: ProjectSection } | null>(null)
   const [entryTitle, setEntryTitle] = useState('')
   const [entryComment, setEntryComment] = useState('')
+  const [entryPriority, setEntryPriority] = useState('')
   const [editingEntry, setEditingEntry] = useState<ProjectEntry | null>(null)
   const [editEntryTitle, setEditEntryTitle] = useState('')
   const [editEntryComment, setEditEntryComment] = useState('')
+  const [editEntryPriority, setEditEntryPriority] = useState('')
   const [pendingDelete, setPendingDelete] = useState<
     { type: 'project'; row: NoteProject } | { type: 'entry'; row: ProjectEntry } | null
   >(null)
@@ -86,9 +89,10 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
   const dirty = title.length > 0 || description.length > 0
     || (!!editingProject && (editProjectTitle !== editingProject.title
       || editProjectDescription !== (editingProject.description ?? '')))
-    || (addingEntry !== null && (entryTitle.length > 0 || entryComment.length > 0))
+    || (addingEntry !== null && (entryTitle.length > 0 || entryComment.length > 0 || entryPriority.length > 0))
     || (!!editingEntry && (editEntryTitle !== editingEntry.title
-      || editEntryComment !== (editingEntry.comment ?? '')))
+      || editEntryComment !== (editingEntry.comment ?? '')
+      || editEntryPriority !== (editingEntry.priority?.toString() ?? '')))
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
 
@@ -170,12 +174,14 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
         section: addingEntry.section,
         title: trimmedTitle,
         comment: entryComment.trim() || null,
+        priority: entryPriority ? Number(entryPriority) : null,
       }).select(entryColumns).single().overrideTypes<ProjectEntry, { merge: false }>()
     if (saveError) setError(`Could not add entry: ${saveError.message}`)
     else {
       setEntries((current) => [...current, data])
       setEntryTitle('')
       setEntryComment('')
+      setEntryPriority('')
       setAddingEntry(null)
       onSuccess('Project entry added.')
     }
@@ -190,7 +196,11 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('note_project_entries')
-      .update({ title: trimmedTitle, comment: editEntryComment.trim() || null })
+      .update({
+        title: trimmedTitle,
+        comment: editEntryComment.trim() || null,
+        priority: editEntryPriority ? Number(editEntryPriority) : null,
+      })
       .eq('id', editingEntry.id).eq('user_id', userId).select(entryColumns)
       .maybeSingle().overrideTypes<ProjectEntry | null, { merge: false }>()
     if (saveError) setError(`Could not save entry: ${saveError.message}`)
@@ -220,6 +230,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
         setAddingEntry(null)
         setEntryTitle('')
         setEntryComment('')
+        setEntryPriority('')
       }
       setPendingDelete(null)
       onSuccess('Project deleted.')
@@ -333,6 +344,14 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                                       <CommentInput value={editEntryComment} maxLength={2000} disabled={saving}
                                         onChange={setEditEntryComment} aria-label="Project entry comment" />
                                     </Form.Group>
+                                    <Form.Group controlId={`edit-project-entry-priority-${entry.id}`} className="mb-2">
+                                      <Form.Label>Priority <span className="text-secondary">(optional)</span></Form.Label>
+                                      <Form.Select value={editEntryPriority} disabled={saving}
+                                        onChange={(event) => setEditEntryPriority(event.target.value)}>
+                                        <option value="">No priority</option>
+                                        {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                                      </Form.Select>
+                                    </Form.Group>
                                     <div className="d-flex gap-2">
                                       <Button size="sm" type="submit" disabled={saving}>Save entry</Button>
                                       <Button size="sm" type="button" variant="outline-secondary" disabled={saving}
@@ -344,6 +363,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                                     <div className="text-break">
                                       <div><CommentText text={entry.title} /></div>
                                       {entry.comment && <CommentBlock label="Comment" text={entry.comment} />}
+                                      {entry.priority !== null && <div className="small text-secondary mt-1">Priority: {entry.priority}/5</div>}
                                     </div>
                                     <div className="d-flex gap-2">
                                       <Button size="sm" variant="outline-primary" disabled={saving || editingProject !== null || editingEntry !== null}
@@ -352,6 +372,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                                           setEditingEntry(entry)
                                           setEditEntryTitle(entry.title)
                                           setEditEntryComment(entry.comment ?? '')
+                                          setEditEntryPriority(entry.priority?.toString() ?? '')
                                         }}>Edit</Button>
                                       <Button size="sm" variant="outline-danger" disabled={saving || editingProject !== null || editingEntry !== null}
                                         onClick={() => { setError(null); setPendingDelete({ type: 'entry', row: entry }) }}>Delete</Button>
@@ -374,10 +395,18 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                               <CommentInput value={entryComment} maxLength={2000} disabled={saving}
                                 onChange={setEntryComment} aria-label="Project entry comment" />
                             </Form.Group>
+                            <Form.Group controlId={`new-project-entry-priority-${project.id}`} className="mb-2">
+                              <Form.Label>Priority <span className="text-secondary">(optional)</span></Form.Label>
+                              <Form.Select value={entryPriority} disabled={saving}
+                                onChange={(event) => setEntryPriority(event.target.value)}>
+                                <option value="">No priority</option>
+                                {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                              </Form.Select>
+                            </Form.Group>
                             <div className="d-flex gap-2">
                               <Button size="sm" type="submit" disabled={saving}>Add entry</Button>
                               <Button size="sm" type="button" variant="outline-secondary" disabled={saving}
-                                onClick={() => { setAddingEntry(null); setEntryTitle(''); setEntryComment('') }}>Cancel</Button>
+                                onClick={() => { setAddingEntry(null); setEntryTitle(''); setEntryComment(''); setEntryPriority('') }}>Cancel</Button>
                             </div>
                           </Form>
                         ) : (
@@ -387,6 +416,7 @@ export default function NoteProjects({ userId, onDirtyChange, onSuccess, onStatu
                               setAddingEntry({ projectId: project.id, section: activeSection })
                               setEntryTitle('')
                               setEntryComment('')
+                              setEntryPriority('')
                             }}>Add entry</Button>
                         )}
                       </section>
