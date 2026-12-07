@@ -27,6 +27,7 @@ export const searchSources: SearchSource[] = [
   { table: 'life_todos', area: 'Life', kind: 'Action', path: '/life', columns: ['id', 'title', 'comment', 'section'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_decisions', area: 'Life', kind: 'Decision', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_ideas', area: 'Life', kind: 'Idea', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
   { table: 'windows_topic_notepads', area: 'Note Keeping', kind: 'Topic notepad', path: '/note-keeping', columns: ['topic_id', 'content'], text: ['content'], title: 'content' },
@@ -116,6 +117,8 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
     params.set('section', source.table === 'life_decisions' ? 'decisions' : 'ideas')
     params.set(source.table === 'life_decisions' ? 'decision' : 'idea', id)
     direct = true
+  } else if (source.table === 'life_idea_tags') {
+    params.set('section', 'ideas')
   } else if (source.table === 'website_note_topics' || source.table === 'windows_topic_entries'
     || source.table === 'windows_topic_notepads' || source.table === 'note_topic_subtopics'
     || source.table === 'note_topic_classifications') {

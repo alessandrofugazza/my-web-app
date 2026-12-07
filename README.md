@@ -18,7 +18,8 @@ Run `supabase/migrations/20261206160000_life_todos.sql` followed by
 `supabase/migrations/20261206190000_life_todo_comments.sql` and
 `supabase/migrations/20261206200000_life_todo_priorities.sql` and
 `supabase/migrations/20261206210000_life_decisions.sql` and
-`supabase/migrations/20261206220000_life_ideas.sql` in the Supabase SQL
+`supabase/migrations/20261206220000_life_ideas.sql` and
+`supabase/migrations/20261206230000_life_idea_tags.sql` in the Supabase SQL
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, No hurry, and Priorities each have their own section. Add an
@@ -30,7 +31,10 @@ is separate from the priority flag and does not automatically collect flagged ac
 The Decisions section holds separate entries with a title, optional comment and
 priority (1 to 5), and an on-hold toggle. Add, edit, or delete decisions.
 Ideas has the same fields and controls for things to realize in the future;
-ideas and decisions are stored separately.
+ideas and decisions are stored separately. Ideas can have multiple optional
+tags. Create and assign tags while adding or editing an idea; newly created tags
+are saved immediately even if the idea is not saved. Use Manage idea tags to
+rename or delete tags. Remove a tag from all ideas before deleting it.
 
 ## Note Keeping
 
