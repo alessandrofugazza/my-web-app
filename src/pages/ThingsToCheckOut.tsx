@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
+import Badge from 'react-bootstrap/Badge'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
 import Collapse from 'react-bootstrap/Collapse'
@@ -22,16 +23,17 @@ interface Entry {
   priority: number | null
   comment: string | null
   link: string | null
+  on_hold: boolean
   revision: string
   created_at: string
 }
 
-const entryColumns = 'id, title, category_id, priority, comment, link, revision, created_at'
+const entryColumns = 'id, title, category_id, priority, comment, link, on_hold, revision, created_at'
 
 function entryFields(entry: Entry): CheckOutFields {
   return {
     title: entry.title, categoryId: entry.category_id ?? '', priority: entry.priority?.toString() ?? '',
-    comment: entry.comment ?? '', link: entry.link ?? '',
+    comment: entry.comment ?? '', link: entry.link ?? '', onHold: entry.on_hold,
   }
 }
 
@@ -97,6 +99,8 @@ function EntryFields({ id, fields, categories, disabled, onChange, onManageCateg
         <Form.Control type="url" maxLength={2048} value={fields.link} disabled={disabled}
           onChange={(event) => onChange({ ...fields, link: event.target.value })} />
       </Form.Group>
+      <Form.Check id={`${id}-hold`} type="switch" className="mt-2" label="On hold" checked={fields.onHold}
+        disabled={disabled} onChange={(event) => onChange({ ...fields, onHold: event.target.checked })} />
     </>
   )
 }
@@ -206,6 +210,22 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onBusyChange, 
       if (entry) setEditing(null)
       else setDraft(emptyCheckOutFields)
       onSuccess(entry ? 'Entry updated.' : 'Entry added.')
+    }
+    setSaving(false)
+  }
+
+  async function toggleHold(entry: Entry) {
+    setSaving(true)
+    setError(null)
+    const result = await supabase.from('note_check_entries').update({ on_hold: !entry.on_hold })
+      .eq('user_id', userId).eq('id', entry.id).eq('revision', entry.revision)
+      .select(entryColumns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
+    if (result.error) setError(`Could not update entry: ${result.error.message}`)
+    else if (!result.data) setError('This entry changed or was removed elsewhere. Reload the page before trying again.')
+    else {
+      const saved = result.data
+      setEntries((current) => current.map((item) => item.id === entry.id ? saved : item))
+      onSuccess('Entry updated.')
     }
     setSaving(false)
   }
@@ -331,11 +351,15 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onBusyChange, 
                           ) : (
                             <>
                               <strong className="text-break">{entry.title}</strong>
+                              {entry.on_hold && <Badge bg="secondary" className="ms-2">On hold</Badge>}
                               {entry.category_id !== null && <div>Category: {categories.find((category) => category.id === entry.category_id)?.name ?? 'Unavailable category'}</div>}
                               {entry.priority !== null && <div>Priority: {entry.priority}/5</div>}
                               {entry.comment && <CommentBlock label="Details" text={entry.comment} />}
                               {entry.link && <div className="text-break">Link: <a href={entry.link} target="_blank" rel="noopener noreferrer">{entry.link}</a></div>}
                               <div className="d-flex gap-2 mt-2">
+                                <Button size="sm" variant="outline-secondary" disabled={saving || editing !== null}
+                                  aria-label={`${entry.on_hold ? 'Remove hold' : 'Put on hold'}: ${entry.title}`}
+                                  onClick={() => void toggleHold(entry)}>{entry.on_hold ? 'Remove hold' : 'Put on hold'}</Button>
                                 <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
                                   aria-label={`Edit entry: ${entry.title}`}
                                   onClick={() => { setEditing(entry); setEdit(entryFields(entry)); setCategoryTarget('edit'); setError(null) }}>Edit</Button>

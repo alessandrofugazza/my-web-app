@@ -6,10 +6,11 @@ export interface CheckOutFields {
   priority: string
   comment: string
   link: string
+  onHold: boolean
 }
 
 export const emptyCheckOutFields: CheckOutFields = {
-  title: '', categoryId: '', priority: '', comment: '', link: '',
+  title: '', categoryId: '', priority: '', comment: '', link: '', onHold: false,
 }
 
 export function checkOutValues(fields: CheckOutFields, categoryIds: readonly string[]) {
@@ -26,7 +27,7 @@ export function checkOutValues(fields: CheckOutFields, categoryIds: readonly str
     error: null,
     values: {
       title, category_id: fields.categoryId || null, priority: resource.values.resource_relevance,
-      comment: resource.values.resource_comment, link: resource.values.resource_link,
+      comment: resource.values.resource_comment, link: resource.values.resource_link, on_hold: fields.onHold,
     },
   } as const
 }

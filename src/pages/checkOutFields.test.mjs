@@ -6,17 +6,17 @@ test('requires a title and accepts only available or empty categories', () => {
   assert.match(checkOutValues(emptyCheckOutFields, ['c']).error, /title/)
   assert.match(checkOutValues({ ...emptyCheckOutFields, title: 'Topic', categoryId: 'missing' }, ['c']).error, /category/)
   assert.deepEqual(checkOutValues({ ...emptyCheckOutFields, title: 'Topic' }, ['c']).values, {
-    title: 'Topic', category_id: null, priority: null, comment: null, link: null,
+    title: 'Topic', category_id: null, priority: null, comment: null, link: null, on_hold: false,
   })
 })
 
 test('normalizes optional fields and validates priority and link', () => {
-  const fields = { title: '  Explore  ', categoryId: 'c', priority: '5', comment: '  Useful  ', link: ' https://example.com ' }
+  const fields = { title: '  Explore  ', categoryId: 'c', priority: '5', comment: '  Useful  ', link: ' https://example.com ', onHold: true }
   assert.deepEqual(checkOutValues(fields, ['c']).values, {
-    title: 'Explore', category_id: 'c', priority: 5, comment: 'Useful', link: 'https://example.com',
+    title: 'Explore', category_id: 'c', priority: 5, comment: 'Useful', link: 'https://example.com', on_hold: true,
   })
   assert.deepEqual(checkOutValues({ ...emptyCheckOutFields, title: 'Explore', categoryId: 'c' }, ['c']).values, {
-    title: 'Explore', category_id: 'c', priority: null, comment: null, link: null,
+    title: 'Explore', category_id: 'c', priority: null, comment: null, link: null, on_hold: false,
   })
   assert.match(checkOutValues({ ...fields, priority: '6' }, ['c']).error, /priority/)
   assert.match(checkOutValues({ ...fields, link: 'javascript:alert(1)' }, ['c']).error, /HTTP or HTTPS/)
