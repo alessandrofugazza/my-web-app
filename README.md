@@ -91,7 +91,8 @@ have no saved relevance rating, regardless of the active filters.
 Topic previews show icons and counts for subtopics, Learn, resources, and
 things to check out; the
 notepad icon shows 1 when it contains text and 0 when it is empty.
-The selected topic's icon buttons jump to its subsections. For a Windows topic,
+The selected topic's navigation list jumps to its subsections, whose headings show
+the corresponding icons. For a Windows topic,
 the information icon opens its ID and read-only Windows data.
 Comments support pasted web links, including linked text copied from a web page.
 Copied links are stored as `[label](https://...)`; plain HTTP(S) URLs also become

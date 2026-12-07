@@ -12,6 +12,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
 import CommentText, { CommentBlock } from '../components/CommentText'
 import { supabase } from '../supabase'
+import { TopicSectionIcon } from './TopicCountIcons'
 import { emptyResourceDetails, emptyResourceFields, resourceDetailsValues, resourceValues, retainedResourceSource, topicCheckOutValues } from './resourceFields'
 import type { ResourceDetails, ResourceFields } from './resourceFields'
 
@@ -429,7 +430,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
             {section.id === 'less_relevant_sources'
               ? <h4 className="h6 mb-0">{section.label}</h4>
               : <h3 id={`topic-subsection-${section.id === 'sources' ? 'resources' : section.id}`}
-                tabIndex={-1} className="h5 mb-0 topic-subsection-heading">{section.label}</h3>}
+                tabIndex={-1} className="h5 mb-0 topic-subsection-heading d-flex align-items-center gap-2">
+                <TopicSectionIcon section={section.id === 'sources' ? 'resources' : section.id} />{section.label}
+              </h3>}
           </Card.Header>
           <Card.Body>
             {section.id === 'sources' && (
@@ -604,7 +607,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
       {error && !pendingDelete && !pendingSourceDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
       {sections.filter((section) => section.id !== 'less_relevant_sources').map(renderSection)}
       <Card className="shadow-sm border-secondary mb-3">
-        <Card.Header><h3 id="topic-subsection-notepad" tabIndex={-1} className="h5 mb-0 topic-subsection-heading">General notepad</h3></Card.Header>
+        <Card.Header><h3 id="topic-subsection-notepad" tabIndex={-1} className="h5 mb-0 topic-subsection-heading d-flex align-items-center gap-2"><TopicSectionIcon section="notepad" />General notepad</h3></Card.Header>
         <Card.Body>
           <Form onSubmit={(event) => void saveNotepad(event)}>
             <Form.Group controlId="windows-topic-notepad">
