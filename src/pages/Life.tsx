@@ -13,6 +13,7 @@ import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
+import LifeDecisions from './LifeDecisions'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
 import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
 
@@ -71,9 +72,13 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction }: { userId: string; initialSection: LifeTodoSection; targetAction: string | null }) {
+function LifeTodos({ userId, initialSection, targetAction, targetDecision, initialView }: {
+  userId: string; initialSection: LifeTodoSection; targetAction: string | null
+  targetDecision: string | null; initialView: 'todo' | 'decisions'
+}) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
+  const [view, setView] = useState(initialView)
   const navigated = useRef(false)
   const [drafts, setDrafts] = useState<Record<LifeTodoSection, LifeTodoFields>>({
     effort: emptyLifeTodoFields('effort'),
@@ -251,7 +256,8 @@ function LifeTodos({ userId, initialSection, targetAction }: { userId: string; i
     <>
       <h1 className="mb-4">Life</h1>
       <nav className="note-section-grid life-section-grid mb-4" aria-label="Life sections">
-        <Button type="button" className="note-section-button" variant="primary" aria-pressed="true" aria-controls="life-section-todo">
+        <Button type="button" className="note-section-button" variant={view === 'todo' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'todo'} aria-controls="life-section-todo" onClick={() => setView('todo')}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 5h16M4 12h16M4 19h16 M2 5h.01M2 12h.01M2 19h.01" />
@@ -260,8 +266,17 @@ function LifeTodos({ userId, initialSection, targetAction }: { userId: string; i
           {!loading && !loadError && remaining.length > 0 && <span className="small">{remaining.length} remaining</span>}
           {loadError && <span className="small">Load error</span>}
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'decisions' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'decisions'} aria-controls="life-section-decisions" onClick={() => setView('decisions')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 20v-8 M12 12 5 5 M12 12l7-7 M5 9V5h4 M15 5h4v4" />
+          </svg>
+          <span>Decisions</span>
+        </Button>
       </nav>
-      <Card id="life-section-todo" className="shadow-sm border-secondary mb-4">
+      <div id="life-section-todo" hidden={view !== 'todo'}>
+      <Card className="shadow-sm border-secondary mb-4">
         <Card.Header><h2 className="h5 mb-0">To do</h2></Card.Header>
         <Card.Body>
           {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading actions...</span></Spinner>
@@ -300,6 +315,10 @@ function LifeTodos({ userId, initialSection, targetAction }: { userId: string; i
             )}
         </Card.Body>
       </Card>
+      </div>
+      <div id="life-section-decisions" hidden={view !== 'decisions'}>
+        <LifeDecisions userId={userId} targetDecision={targetDecision} />
+      </div>
       <ConfirmDeleteModal show={pendingDelete !== null} message={`Permanently delete "${pendingDelete?.title ?? ''}"?`}
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void remove()} />
     </>
@@ -310,6 +329,8 @@ export default function Life() {
   const { session } = useAuth()
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${params.get('action')}`} userId={session.user.id}
-    initialSection={initialSection} targetAction={params.get('action')} /> : null
+  const initialView = params.get('section') === 'decisions' ? 'decisions' : 'todo'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}`}
+    userId={session.user.id} initialSection={initialSection} initialView={initialView}
+    targetAction={params.get('action')} targetDecision={params.get('decision')} /> : null
 }

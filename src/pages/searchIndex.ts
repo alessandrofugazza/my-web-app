@@ -25,6 +25,7 @@ export const searchSources: SearchSource[] = [
   { table: 'todo_tasks', area: 'To-do', kind: 'Task', path: '/todo', columns: ['id', 'title', 'notes', 'list_type'], text: ['title', 'notes'], title: 'title' },
   { table: 'todo_subtasks', area: 'To-do', kind: 'Subtask', path: '/todo', columns: ['id', 'task_id', 'title', 'todo_tasks!inner(list_type)'], text: ['title'], title: 'title' },
   { table: 'life_todos', area: 'Life', kind: 'Action', path: '/life', columns: ['id', 'title', 'comment', 'section'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_decisions', area: 'Life', kind: 'Decision', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
   { table: 'windows_topic_notepads', area: 'Note Keeping', kind: 'Topic notepad', path: '/note-keeping', columns: ['topic_id', 'content'], text: ['content'], title: 'content' },
@@ -109,6 +110,10 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
   } else if (source.table === 'life_todos' && typeof row.section === 'string') {
     params.set('section', row.section)
     params.set('action', id)
+    direct = true
+  } else if (source.table === 'life_decisions') {
+    params.set('section', 'decisions')
+    params.set('decision', id)
     direct = true
   } else if (source.table === 'website_note_topics' || source.table === 'windows_topic_entries'
     || source.table === 'windows_topic_notepads' || source.table === 'note_topic_subtopics'

@@ -3,7 +3,7 @@
 ## Search
 
 Use Search in the navigation bar to find text in saved and synced entries,
-including To-do tasks and subtasks, Life actions, Note Keeping, Books,
+including To-do tasks and subtasks, Life actions and decisions, Note Keeping, Books,
 Warehouse, and Extension Data. Matching is case-insensitive; built-in reference
 content is not searched. Results link directly to supported entries or to their
 containing page or section otherwise. Windows topic results use the last synced
@@ -16,7 +16,8 @@ the existing Supabase permissions and migrations for each area.
 Run `supabase/migrations/20261206160000_life_todos.sql` followed by
 `supabase/migrations/20261206170000_life_todo_sections.sql` and
 `supabase/migrations/20261206190000_life_todo_comments.sql` and
-`supabase/migrations/20261206200000_life_todo_priorities.sql` in the Supabase SQL
+`supabase/migrations/20261206200000_life_todo_priorities.sql` and
+`supabase/migrations/20261206210000_life_decisions.sql` in the Supabase SQL
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, No hurry, and Priorities each have their own section. Add an
@@ -25,6 +26,8 @@ matching section; those without one appear in Unsorted. Add, edit, complete,
 reopen, or delete actions, with an optional comment, an optional priority rating
 from 1 to 5, and independent priority and on-hold flags. The Priorities section
 is separate from the priority flag and does not automatically collect flagged actions.
+The Decisions section holds separate entries with a title, optional comment and
+priority (1 to 5), and an on-hold toggle. Add, edit, or delete decisions.
 
 ## Note Keeping
 

@@ -63,3 +63,10 @@ test('opens a priorities action in its Life section', () => {
   assert.equal(action.href, '/life?section=priorities&action=a')
   assert.equal(action.direct, true)
 })
+
+test('finds a decision by comment and opens it directly', () => {
+  const result = searchRow(source('life_decisions'), { id: 'd', title: 'Choice', comment: 'Consider the options' }, 'options')
+  assert.equal(result.href, '/life?section=decisions&decision=d')
+  assert.equal(result.direct, true)
+  assert.equal(result.excerpt, 'Consider the options')
+})
