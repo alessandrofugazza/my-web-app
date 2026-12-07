@@ -11,6 +11,13 @@ snapshot. Results update as you type. A warning identifies any areas that could
 not be searched, so results may be incomplete. Search reads entries in batches and relies on
 the existing Supabase permissions and migrations for each area.
 
+## Site map
+
+Every page shows a footer with a Site map link. The site map lists the whole
+website structure as nested lists: pages, their subsections, and deeper
+subsections. Entries with their own address link directly to that page or
+section.
+
 ## Life
 
 Run `supabase/migrations/20261206160000_life_todos.sql` followed by
