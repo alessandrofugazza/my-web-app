@@ -27,6 +27,15 @@ test('links topic entries, buffer notes and subtopics to their visible entries',
   assert.equal(origin.href, '/note-keeping?topic=topic')
 })
 
+test('finds buffer notes by their optional comment', () => {
+  const result = searchRow(source('windows_topic_entries'), {
+    id: 'b', section: 'buffer', content: 'A note', resource_comment: 'Additional context',
+  }, 'context')
+  assert.equal(result.title, 'A note')
+  assert.equal(result.href, '/note-keeping?section=buffer&entry=b')
+  assert.equal(result.excerpt, 'Additional context')
+})
+
 test('searches Windows snapshot text values without matching structural keys', () => {
   const topic = { id: 'windows topic', name: 'Topic', snapshot: { savedTabs: [{ title: 'Interesting page' }] }, details: null, activity: null }
   const result = searchWindowsTopic(topic, 'interesting')

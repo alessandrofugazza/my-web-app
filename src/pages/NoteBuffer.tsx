@@ -45,12 +45,17 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
   const [loadError, setLoadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const [draftComment, setDraftComment] = useState('')
   const [editing, setEditing] = useState<BufferNote | null>(null)
   const [editText, setEditText] = useState('')
+  const [editComment, setEditComment] = useState('')
   const [pendingDelete, setPendingDelete] = useState<BufferNote | null>(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { onDirtyChange(draft.length > 0 || (editing !== null && editText !== editing.content)) }, [draft, editing, editText, onDirtyChange])
+  useEffect(() => {
+    onDirtyChange(draft.length > 0 || draftComment.length > 0 || (editing !== null
+      && (editText !== editing.content || editComment !== (editing.resource_comment ?? ''))))
+  }, [draft, draftComment, editing, editText, editComment, onDirtyChange])
   useEffect(() => { onBusyChange(saving) }, [saving, onBusyChange])
 
   useEffect(() => {
@@ -85,10 +90,10 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
-      .insert({ user_id: userId, topic_id: null, section: 'buffer', content: draft.trim() })
+      .insert({ user_id: userId, topic_id: null, section: 'buffer', content: draft.trim(), resource_comment: draftComment.trim() || null })
       .select(columns).single().overrideTypes<BufferNote, { merge: false }>()
     if (saveError) setError(`Could not add note: ${saveError.message}`)
-    else { setNotes((current) => [data, ...current]); setDraft(''); onSuccess('Note added to buffer.') }
+    else { setNotes((current) => [data, ...current]); setDraft(''); setDraftComment(''); onSuccess('Note added to buffer.') }
     setSaving(false)
   }
 
@@ -99,7 +104,8 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await supabase.from('windows_topic_entries')
-      .update({ content: editText.trim() }).eq('id', editing.id).eq('user_id', userId)
+      .update({ content: editText.trim(), resource_comment: editComment === (editing.resource_comment ?? '')
+        ? editing.resource_comment : editComment.trim() || null }).eq('id', editing.id).eq('user_id', userId)
       .eq('section', 'buffer').eq('revision', editing.revision).select(columns)
       .maybeSingle().overrideTypes<BufferNote | null, { merge: false }>()
     if (saveError) setError(`Could not save note: ${saveError.message}`)
@@ -159,6 +165,10 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
                   <Form.Label>Capture a note</Form.Label>
                   <CommentInput value={draft} disabled={saving} onChange={setDraft} />
                 </Form.Group>
+                <Form.Group controlId="buffer-new-comment" className="mt-2">
+                  <Form.Label>Comment (optional)</Form.Label>
+                  <CommentInput value={draftComment} disabled={saving} onChange={setDraftComment} />
+                </Form.Group>
                 <Button className="mt-2" type="submit" disabled={saving}>Add note</Button>
               </Form>
               {notes.length === 0 ? <p className="text-secondary mb-0">No notes in the buffer.</p> : (
@@ -169,6 +179,10 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
                         <Form onSubmit={(event) => void saveEdit(event)}>
                           <CommentInput rows={3} aria-label="Edit buffer note" value={editText}
                             disabled={saving} onChange={setEditText} />
+                          <Form.Group controlId={`buffer-edit-comment-${note.id}`} className="mt-2">
+                            <Form.Label>Comment (optional)</Form.Label>
+                            <CommentInput value={editComment} disabled={saving} onChange={setEditComment} />
+                          </Form.Group>
                           <div className="d-flex gap-2 mt-2">
                             <Button type="submit" size="sm" disabled={saving}>Save</Button>
                             <Button type="button" size="sm" variant="outline-secondary" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
@@ -187,7 +201,7 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
                           </div>
                           <div className="d-flex flex-wrap gap-2 mt-2">
                             <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
-                              onClick={() => { setEditing(note); setEditText(note.content) }}>Edit</Button>
+                              onClick={() => { setEditing(note); setEditText(note.content); setEditComment(note.resource_comment ?? '') }}>Edit</Button>
                             <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
                               onClick={() => { setError(null); setPendingDelete(note) }}>Delete</Button>
                           </div>

@@ -107,7 +107,8 @@ entries with a title, a required category, and optional priority (1–5),
 details, and HTTP(S) link. Create, rename, and delete its own categories;
 assigned categories cannot be deleted. Entries remain until deleted.
 
-The notes buffer is shared across topics. Add, edit, or delete notes.
+The notes buffer is shared across topics. Add, edit, or delete notes, with an
+optional comment on each note.
 Previously buffered topic entries retain their original topic information.
 Notepad changes require saving. Workspaces
 are private to the signed-in user and follow the Windows topic's stable ID,
