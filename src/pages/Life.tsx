@@ -72,9 +72,10 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, initialView }: {
+function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, initialView }: {
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
-  targetDecision: string | null; targetIdea: string | null; initialView: 'todo' | 'decisions' | 'ideas'
+  targetDecision: string | null; targetIdea: string | null; targetThought: string | null
+  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind'
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -282,6 +283,14 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
           </svg>
           <span>Ideas</span>
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'back-of-my-mind' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'back-of-my-mind'} aria-controls="life-section-back-of-my-mind" onClick={() => setView('back-of-my-mind')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5h16v11H9l-5 4z M8 10h8 M8 13h5" />
+          </svg>
+          <span>Back of my mind</span>
+        </Button>
       </nav>
       <div id="life-section-todo" hidden={view !== 'todo'}>
       <Card className="shadow-sm border-secondary mb-4">
@@ -330,6 +339,9 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
       <div id="life-section-ideas" hidden={view !== 'ideas'}>
         <LifeEntries userId={userId} kind="idea" targetEntry={targetIdea} />
       </div>
+      <div id="life-section-back-of-my-mind" hidden={view !== 'back-of-my-mind'}>
+        <LifeEntries userId={userId} kind="thought" targetEntry={targetThought} />
+      </div>
       <ConfirmDeleteModal show={pendingDelete !== null} message={`Permanently delete "${pendingDelete?.title ?? ''}"?`}
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void remove()} />
     </>
@@ -340,8 +352,10 @@ export default function Life() {
   const { session } = useAuth()
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
-  const initialView = params.get('section') === 'decisions' ? 'decisions' : params.get('section') === 'ideas' ? 'ideas' : 'todo'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}`}
+  const section = params.get('section')
+  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' ? section : 'todo'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
-    targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')} /> : null
+    targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')}
+    targetThought={params.get('thought')} /> : null
 }

@@ -83,3 +83,10 @@ test('finds an idea tag and opens Ideas', () => {
   assert.equal(result.href, '/life?section=ideas')
   assert.equal(result.direct, false)
 })
+
+test('finds a back-of-my-mind entry by comment and opens it directly', () => {
+  const result = searchRow(source('life_back_of_mind'), { id: 'm', title: 'Thought', comment: 'Remember this later' }, 'later')
+  assert.equal(result.href, '/life?section=back-of-my-mind&thought=m')
+  assert.equal(result.direct, true)
+  assert.equal(result.excerpt, 'Remember this later')
+})

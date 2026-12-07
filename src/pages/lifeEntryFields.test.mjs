@@ -22,3 +22,12 @@ test('validates and normalizes idea fields', () => {
   assert.deepEqual(lifeEntryValues({ title: ' Idea ', comment: ' Note ', priority: '3', onHold: true }, 'idea').values,
     { title: 'Idea', comment: 'Note', priority: 3, on_hold: true })
 })
+
+test('validates and normalizes back-of-my-mind thoughts', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'thought').error, /thought/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Thought', priority: '6' }, 'thought').error, /priority/)
+  assert.deepEqual(lifeEntryValues({ title: ' Thought ', comment: ' Context ', priority: '1', onHold: true }, 'thought').values,
+    { title: 'Thought', comment: 'Context', priority: 1, on_hold: true })
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Thought' }, 'thought').values,
+    { title: 'Thought', comment: null, priority: null, on_hold: false })
+})

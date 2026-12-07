@@ -73,13 +73,13 @@ function EntryFields({ id, fields, disabled, onChange }: {
 }
 
 export default function LifeEntries({ userId, targetEntry, kind }: {
-  userId: string; targetEntry: string | null; kind: 'decision' | 'idea'
+  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought'
 }) {
-  const table = kind === 'decision' ? 'life_decisions' : 'life_ideas'
-  const plural = kind === 'decision' ? 'decisions' : 'ideas'
-  const heading = kind === 'decision' ? 'Decisions' : 'Ideas'
-  const label = kind === 'decision' ? 'Decision' : 'Idea'
-  const article = kind === 'decision' ? 'a decision' : 'an idea'
+  const table = kind === 'decision' ? 'life_decisions' : kind === 'idea' ? 'life_ideas' : 'life_back_of_mind'
+  const plural = kind === 'decision' ? 'decisions' : kind === 'idea' ? 'ideas' : 'thoughts'
+  const heading = kind === 'decision' ? 'Decisions' : kind === 'idea' ? 'Ideas' : 'Back of my mind'
+  const label = kind === 'decision' ? 'Decision' : kind === 'idea' ? 'Idea' : 'Thought'
+  const article = kind === 'decision' ? 'a decision' : kind === 'idea' ? 'an idea' : 'a thought'
   const [entries, setEntries] = useState<Entry[]>([])
   const [draft, setDraft] = useState<LifeEntryFields>(emptyLifeEntryFields)
   const [editing, setEditing] = useState<Entry | null>(null)

@@ -3,7 +3,7 @@
 ## Search
 
 Use Search in the navigation bar to find text in saved and synced entries,
-including To-do tasks and subtasks, Life actions, decisions and ideas, Note Keeping, Books,
+including To-do tasks and subtasks, Life actions, decisions, ideas and back-of-my-mind entries, Note Keeping, Books,
 Warehouse, and Extension Data. Matching is case-insensitive; built-in reference
 content is not searched. Results link directly to supported entries or to their
 containing page or section otherwise. Windows topic results use the last synced
@@ -19,7 +19,8 @@ Run `supabase/migrations/20261206160000_life_todos.sql` followed by
 `supabase/migrations/20261206200000_life_todo_priorities.sql` and
 `supabase/migrations/20261206210000_life_decisions.sql` and
 `supabase/migrations/20261206220000_life_ideas.sql` and
-`supabase/migrations/20261206230000_life_idea_tags.sql` in the Supabase SQL
+`supabase/migrations/20261206230000_life_idea_tags.sql` and
+`supabase/migrations/20261207000000_life_back_of_mind.sql` in the Supabase SQL
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, No hurry, and Priorities each have their own section. Add an
@@ -35,6 +36,8 @@ ideas and decisions are stored separately. Ideas can have multiple optional
 tags. Create and assign tags while adding or editing an idea; newly created tags
 are saved immediately even if the idea is not saved. Use Manage idea tags to
 rename or delete tags. Remove a tag from all ideas before deleting it.
+Back of my mind holds separate entries with a title, optional comment and
+priority (1 to 5), and an on-hold toggle; add, edit, or delete them.
 
 ## Note Keeping
 
