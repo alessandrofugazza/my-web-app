@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkOutValues, emptyCheckOutFields } from './checkOutFields.ts'
 
-test('requires a title and an available category', () => {
+test('requires a title and accepts only available or empty categories', () => {
   assert.match(checkOutValues(emptyCheckOutFields, ['c']).error, /title/)
   assert.match(checkOutValues({ ...emptyCheckOutFields, title: 'Topic', categoryId: 'missing' }, ['c']).error, /category/)
+  assert.deepEqual(checkOutValues({ ...emptyCheckOutFields, title: 'Topic' }, ['c']).values, {
+    title: 'Topic', category_id: null, priority: null, comment: null, link: null,
+  })
 })
 
 test('normalizes optional fields and validates priority and link', () => {

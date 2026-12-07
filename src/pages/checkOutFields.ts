@@ -15,7 +15,7 @@ export const emptyCheckOutFields: CheckOutFields = {
 export function checkOutValues(fields: CheckOutFields, categoryIds: readonly string[]) {
   const title = fields.title.trim()
   if (!title || title.length > 200) return { error: 'Enter a title of up to 200 characters.' } as const
-  if (!categoryIds.includes(fields.categoryId)) return { error: 'Choose an available category.' } as const
+  if (fields.categoryId && !categoryIds.includes(fields.categoryId)) return { error: 'Choose an available category.' } as const
   if (fields.comment.length > 2000) return { error: 'Comment must be at most 2000 characters.' } as const
   if (fields.link.trim().length > 2048) return { error: 'Link must be at most 2048 characters.' } as const
   const resource = resourceValues({ comment: fields.comment, relevance: fields.priority, link: fields.link })
@@ -25,7 +25,7 @@ export function checkOutValues(fields: CheckOutFields, categoryIds: readonly str
   return {
     error: null,
     values: {
-      title, category_id: fields.categoryId, priority: resource.values.resource_relevance,
+      title, category_id: fields.categoryId || null, priority: resource.values.resource_relevance,
       comment: resource.values.resource_comment, link: resource.values.resource_link,
     },
   } as const

@@ -49,10 +49,12 @@ priority (1 to 5), and an on-hold toggle; add, edit, or delete them.
 Keep in mind holds separate entries with just a title and an optional comment;
 add, edit, or delete them.
 The **Things to check out** section (moved from Note Keeping) is separate from
-topics. Add entries with a title, a required category, and optional priority
-(1–5), details, and HTTP(S) link. Create, rename, and delete its own categories;
-assigned categories cannot be deleted. Entries remain until deleted. These
-entries are separate from each topic's things-to-check-out list in Note Keeping.
+topics. Run `supabase/migrations/20261207020000_check_out_optional_category.sql`
+to make its category optional. Add entries with a title and optional category,
+priority (1–5), details, and HTTP(S) link. Create, rename, and delete its own
+categories; assigned categories cannot be deleted. Entries remain until
+deleted. These entries are separate from each topic's things-to-check-out list
+in Note Keeping.
 
 ## Note Keeping
 

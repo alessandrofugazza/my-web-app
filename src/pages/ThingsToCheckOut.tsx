@@ -18,7 +18,7 @@ interface Category { id: string; name: string }
 interface Entry {
   id: string
   title: string
-  category_id: string
+  category_id: string | null
   priority: number | null
   comment: string | null
   link: string | null
@@ -30,7 +30,7 @@ const entryColumns = 'id, title, category_id, priority, comment, link, revision,
 
 function entryFields(entry: Entry): CheckOutFields {
   return {
-    title: entry.title, categoryId: entry.category_id, priority: entry.priority?.toString() ?? '',
+    title: entry.title, categoryId: entry.category_id ?? '', priority: entry.priority?.toString() ?? '',
     comment: entry.comment ?? '', link: entry.link ?? '',
   }
 }
@@ -69,10 +69,10 @@ function EntryFields({ id, fields, categories, disabled, onChange, onManageCateg
           onChange={(event) => onChange({ ...fields, title: event.target.value })} />
       </Form.Group>
       <Form.Group controlId={`${id}-category`} className="mt-2">
-        <Form.Label>Category</Form.Label>
-        <Form.Select value={fields.categoryId} required disabled={disabled}
+        <Form.Label>Category (optional)</Form.Label>
+        <Form.Select value={fields.categoryId} disabled={disabled}
           onChange={(event) => onChange({ ...fields, categoryId: event.target.value })}>
-          <option value="">Choose a category</option>
+          <option value="">No category</option>
           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
         </Form.Select>
         <Button type="button" size="sm" variant="link" className="px-0" disabled={disabled} onClick={onManageCategories}>
@@ -143,7 +143,8 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onBusyChange, 
       if (!active) return
       if (!categoryResult.rows || !entryResult.rows) {
         setLoadError(`Could not load things to check out: ${categoryResult.error ?? entryResult.error}`)
-      } else if (entryResult.rows.some((entry) => !categoryResult.rows.some((category) => category.id === entry.category_id))) {
+      } else if (entryResult.rows.some((entry) => entry.category_id !== null
+        && !categoryResult.rows.some((category) => category.id === entry.category_id))) {
         setLoadError('Categories changed while loading. Try again.')
       } else {
         setCategories(sortedCategories(categoryResult.rows))
@@ -330,7 +331,7 @@ export default function ThingsToCheckOut({ userId, onDirtyChange, onBusyChange, 
                           ) : (
                             <>
                               <strong className="text-break">{entry.title}</strong>
-                              <div>Category: {categories.find((category) => category.id === entry.category_id)?.name ?? 'Unavailable category'}</div>
+                              {entry.category_id !== null && <div>Category: {categories.find((category) => category.id === entry.category_id)?.name ?? 'Unavailable category'}</div>}
                               {entry.priority !== null && <div>Priority: {entry.priority}/5</div>}
                               {entry.comment && <CommentBlock label="Details" text={entry.comment} />}
                               {entry.link && <div className="text-break">Link: <a href={entry.link} target="_blank" rel="noopener noreferrer">{entry.link}</a></div>}
