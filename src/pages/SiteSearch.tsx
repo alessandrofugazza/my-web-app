@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
@@ -12,7 +11,7 @@ import { searchRow, searchSources, searchWindowsTopic } from './searchIndex'
 import type { SearchResult, SearchSource } from './searchIndex'
 import { parseWindowsTopics } from './windowsTopicSnapshot'
 
-async function searchTable(source: SearchSource, userId: string, query: string): Promise<SearchResult[]> {
+async function searchTable(source: SearchSource, userId: string, query: string, signal: AbortSignal): Promise<SearchResult[]> {
   const results: SearchResult[] = []
   let offset = 0
   let expectedCount: number | null = null
@@ -21,7 +20,7 @@ async function searchTable(source: SearchSource, userId: string, query: string):
     if (source.ownership === 'page') request = request.eq('pages.user_id', userId)
     else if (source.ownership !== 'rls') request = request.eq('user_id', userId)
     const order = source.columns.includes('id') ? 'id' : 'topic_id'
-    const { data, error, count } = await request.order(order).range(offset, offset + 999)
+    const { data, error, count } = await request.order(order).range(offset, offset + 999).abortSignal(signal)
       .overrideTypes<Record<string, unknown>[], { merge: false }>()
     if (error || count === null || (data.length === 0 && offset < count)) {
       throw new Error(error?.message ?? 'Could not retrieve all entries.')
@@ -39,8 +38,8 @@ async function searchTable(source: SearchSource, userId: string, query: string):
   }
 }
 
-async function searchWindowsSnapshot(query: string): Promise<SearchResult[]> {
-  const { data, error } = await supabase.rpc('website_load_windows_topics')
+async function searchWindowsSnapshot(query: string, signal: AbortSignal): Promise<SearchResult[]> {
+  const { data, error } = await supabase.rpc('website_load_windows_topics').abortSignal(signal)
   if (error) throw new Error(error.message)
   return parseWindowsTopics(data).flatMap((topic) => {
     const result = searchWindowsTopic(topic, query)
@@ -51,70 +50,72 @@ async function searchWindowsSnapshot(query: string): Promise<SearchResult[]> {
 export default function SiteSearch() {
   const { session } = useAuth()
   const [query, setQuery] = useState('')
-  const [searched, setSearched] = useState('')
-  const [results, setResults] = useState<SearchResult[]>([])
-  const [errors, setErrors] = useState<string[]>([])
-  const [loading, setLoading] = useState(false)
+  const [completed, setCompleted] = useState<{
+    term: string; userId: string; revision: number; results: SearchResult[]; errors: string[]
+  } | null>(null)
   const [shown, setShown] = useState(50)
-  const requestId = useRef(0)
+  const [revision, setRevision] = useState(0)
+  const term = query.trim()
+  const userId = session?.user.id
+  const current = completed?.term === term && completed.userId === userId && completed.revision === revision
+    ? completed : null
+  const loading = !!term && !!userId && !current
 
-  async function search(event: FormEvent) {
-    event.preventDefault()
-    const term = query.trim()
-    if (!term || !session) return
-    const id = ++requestId.current
-    setLoading(true)
-    setSearched(term)
-    setResults([])
-    setErrors([])
-    setShown(50)
-    const jobs = [
-      ...searchSources.map(async (source) => ({
-        label: `${source.area} — ${source.kind}`,
-        results: await searchTable(source, session.user.id, term),
-      })),
-      (async () => ({ label: 'Note Keeping — Windows topic data', results: await searchWindowsSnapshot(term) }))(),
-    ]
-    const settled = await Promise.allSettled(jobs)
-    if (id !== requestId.current) return
-    const found: SearchResult[] = []
-    const failures: string[] = []
-    settled.forEach((result, index) => {
-      if (result.status === 'fulfilled') found.push(...result.value.results)
-      else {
-        const label = index < searchSources.length
-          ? `${searchSources[index].area} — ${searchSources[index].kind}` : 'Note Keeping — Windows topic data'
-        const detail = result.reason instanceof Error ? result.reason.message : String(result.reason)
-        failures.push(`${label}: ${detail}`)
+  useEffect(() => {
+    if (!term || !userId) return
+    const searchUserId = userId
+    let active = true
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      async function search() {
+        const jobs = [
+          ...searchSources.map((source) => searchTable(source, searchUserId, term, controller.signal)),
+          searchWindowsSnapshot(term, controller.signal),
+        ]
+        const settled = await Promise.allSettled(jobs)
+        if (!active) return
+        const found: SearchResult[] = []
+        const failures: string[] = []
+        settled.forEach((result, index) => {
+          if (result.status === 'fulfilled') found.push(...result.value)
+          else {
+            const label = index < searchSources.length
+              ? `${searchSources[index].area} — ${searchSources[index].kind}` : 'Note Keeping — Windows topic data'
+            const detail = result.reason instanceof Error ? result.reason.message : String(result.reason)
+            failures.push(`${label}: ${detail}`)
+          }
+        })
+        found.sort((a, b) => a.area.localeCompare(b.area) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key))
+        setCompleted({ term, userId: searchUserId, revision, results: found, errors: failures })
       }
-    })
-    found.sort((a, b) => a.area.localeCompare(b.area) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key))
-    setResults(found)
-    setErrors(failures)
-    setLoading(false)
-  }
+      void search()
+    }, 300)
+    return () => { active = false; window.clearTimeout(timer); controller.abort() }
+  }, [term, userId, revision])
 
   return (
     <div className="my-4">
       <h1 className="mb-4">Search</h1>
-      <Form onSubmit={(event) => void search(event)} className="mb-4">
+      <Form onSubmit={(event) => event.preventDefault()} className="mb-4">
         <Form.Group controlId="site-search-query">
           <Form.Label>Search saved entries</Form.Label>
-          <div className="d-flex gap-2">
-            <Form.Control value={query} onChange={(event) => setQuery(event.target.value)} required />
-            <Button type="submit" disabled={loading || !query.trim()}>Search</Button>
-          </div>
+          <Form.Control value={query} onChange={(event) => {
+            const value = event.target.value
+            if (value.trim() !== term) { setCompleted(null); setShown(50) }
+            setQuery(value)
+          }} />
         </Form.Group>
       </Form>
       {loading && <Spinner animation="border" role="status"><span className="visually-hidden">Searching...</span></Spinner>}
-      {!loading && errors.length > 0 && <Alert variant="danger" role="alert">
+      {current && current.errors.length > 0 && <Alert variant="danger" role="alert">
         Some areas could not be searched; results are incomplete.
-        <ul className="mb-0">{errors.map((error) => <li key={error}>{error}</li>)}</ul>
+        <ul>{current.errors.map((error) => <li key={error}>{error}</li>)}</ul>
+        <Button size="sm" variant="outline-danger" onClick={() => setRevision((value) => value + 1)}>Retry</Button>
       </Alert>}
-      {!loading && searched && <>
-        <p role="status">{results.length} {results.length === 1 ? 'result' : 'results'} for “{searched}”{errors.length > 0 ? ' (incomplete)' : ''}.</p>
+      {term && current && <>
+        <p role="status">{current.results.length} {current.results.length === 1 ? 'result' : 'results'} for “{term}”{current.errors.length > 0 ? ' (incomplete)' : ''}.</p>
         <ListGroup>
-          {results.slice(0, shown).map((result) => (
+          {current.results.slice(0, shown).map((result) => (
             <ListGroup.Item key={result.key}>
               <div className="small text-secondary">{result.area} · {result.kind}</div>
               <strong className="text-break">{result.title}</strong>
@@ -123,7 +124,7 @@ export default function SiteSearch() {
             </ListGroup.Item>
           ))}
         </ListGroup>
-        {shown < results.length && <Button className="mt-3" variant="outline-secondary" onClick={() => setShown((current) => current + 50)}>
+        {shown < current.results.length && <Button className="mt-3" variant="outline-secondary" onClick={() => setShown((value) => value + 50)}>
           Show more
         </Button>}
       </>}
