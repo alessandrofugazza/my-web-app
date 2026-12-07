@@ -13,7 +13,7 @@ import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
-import LifeDecisions from './LifeDecisions'
+import LifeEntries from './LifeEntries'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
 import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
 
@@ -72,9 +72,9 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction, targetDecision, initialView }: {
+function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, initialView }: {
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
-  targetDecision: string | null; initialView: 'todo' | 'decisions'
+  targetDecision: string | null; targetIdea: string | null; initialView: 'todo' | 'decisions' | 'ideas'
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -274,6 +274,14 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, initi
           </svg>
           <span>Decisions</span>
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'ideas' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'ideas'} aria-controls="life-section-ideas" onClick={() => setView('ideas')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 18h6 M10 21h4 M9 15c-1-2-3-3-3-6a6 6 0 0 1 12 0c0 3-2 4-3 6z" />
+          </svg>
+          <span>Ideas</span>
+        </Button>
       </nav>
       <div id="life-section-todo" hidden={view !== 'todo'}>
       <Card className="shadow-sm border-secondary mb-4">
@@ -317,7 +325,10 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, initi
       </Card>
       </div>
       <div id="life-section-decisions" hidden={view !== 'decisions'}>
-        <LifeDecisions userId={userId} targetDecision={targetDecision} />
+        <LifeEntries userId={userId} kind="decision" targetEntry={targetDecision} />
+      </div>
+      <div id="life-section-ideas" hidden={view !== 'ideas'}>
+        <LifeEntries userId={userId} kind="idea" targetEntry={targetIdea} />
       </div>
       <ConfirmDeleteModal show={pendingDelete !== null} message={`Permanently delete "${pendingDelete?.title ?? ''}"?`}
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void remove()} />
@@ -329,8 +340,8 @@ export default function Life() {
   const { session } = useAuth()
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
-  const initialView = params.get('section') === 'decisions' ? 'decisions' : 'todo'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}`}
+  const initialView = params.get('section') === 'decisions' ? 'decisions' : params.get('section') === 'ideas' ? 'ideas' : 'todo'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
-    targetAction={params.get('action')} targetDecision={params.get('decision')} /> : null
+    targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')} /> : null
 }

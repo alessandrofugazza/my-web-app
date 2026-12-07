@@ -70,3 +70,10 @@ test('finds a decision by comment and opens it directly', () => {
   assert.equal(result.direct, true)
   assert.equal(result.excerpt, 'Consider the options')
 })
+
+test('finds an idea by comment and opens it directly', () => {
+  const result = searchRow(source('life_ideas'), { id: 'i', title: 'Project', comment: 'Future possibility' }, 'possibility')
+  assert.equal(result.href, '/life?section=ideas&idea=i')
+  assert.equal(result.direct, true)
+  assert.equal(result.excerpt, 'Future possibility')
+})

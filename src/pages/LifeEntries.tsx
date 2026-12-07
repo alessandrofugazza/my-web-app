@@ -11,10 +11,10 @@ import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
-import { emptyLifeDecisionFields, lifeDecisionValues } from './lifeDecisionFields'
-import type { LifeDecisionFields } from './lifeDecisionFields'
+import { emptyLifeEntryFields, lifeEntryValues } from './lifeEntryFields'
+import type { LifeEntryFields } from './lifeEntryFields'
 
-interface Decision {
+interface Entry {
   id: string
   title: string
   comment: string | null
@@ -25,15 +25,15 @@ interface Decision {
 
 const columns = 'id, title, comment, priority, on_hold, revision'
 
-function fieldsFor(entry: Decision): LifeDecisionFields {
+function fieldsFor(entry: Entry): LifeEntryFields {
   return { title: entry.title, comment: entry.comment ?? '', priority: entry.priority?.toString() ?? '', onHold: entry.on_hold }
 }
 
-function DecisionFields({ id, fields, disabled, onChange }: {
+function EntryFields({ id, fields, disabled, onChange }: {
   id: string
-  fields: LifeDecisionFields
+  fields: LifeEntryFields
   disabled: boolean
-  onChange: (fields: LifeDecisionFields) => void
+  onChange: (fields: LifeEntryFields) => void
 }) {
   return <>
     <Form.Group controlId={`${id}-title`}>
@@ -59,12 +59,19 @@ function DecisionFields({ id, fields, disabled, onChange }: {
   </>
 }
 
-export default function LifeDecisions({ userId, targetDecision }: { userId: string; targetDecision: string | null }) {
-  const [entries, setEntries] = useState<Decision[]>([])
-  const [draft, setDraft] = useState<LifeDecisionFields>(emptyLifeDecisionFields)
-  const [editing, setEditing] = useState<Decision | null>(null)
-  const [edit, setEdit] = useState<LifeDecisionFields>(emptyLifeDecisionFields)
-  const [pendingDelete, setPendingDelete] = useState<Decision | null>(null)
+export default function LifeEntries({ userId, targetEntry, kind }: {
+  userId: string; targetEntry: string | null; kind: 'decision' | 'idea'
+}) {
+  const table = kind === 'decision' ? 'life_decisions' : 'life_ideas'
+  const plural = kind === 'decision' ? 'decisions' : 'ideas'
+  const heading = kind === 'decision' ? 'Decisions' : 'Ideas'
+  const label = kind === 'decision' ? 'Decision' : 'Idea'
+  const article = kind === 'decision' ? 'a decision' : 'an idea'
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [draft, setDraft] = useState<LifeEntryFields>(emptyLifeEntryFields)
+  const [editing, setEditing] = useState<Entry | null>(null)
+  const [edit, setEdit] = useState<LifeEntryFields>(emptyLifeEntryFields)
+  const [pendingDelete, setPendingDelete] = useState<Entry | null>(null)
   const [version, setVersion] = useState(0)
   const [loadedVersion, setLoadedVersion] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -77,15 +84,15 @@ export default function LifeDecisions({ userId, targetDecision }: { userId: stri
   useEffect(() => {
     let active = true
     async function load() {
-      const all: Decision[] = []
+      const all: Entry[] = []
       while (true) {
-        const { data, error, count } = await supabase.from('life_decisions')
+        const { data, error, count } = await supabase.from(table)
           .select(columns, { count: 'exact' }).eq('user_id', userId)
           .order('created_at', { ascending: false }).order('id')
-          .range(all.length, all.length + 999).overrideTypes<Decision[], { merge: false }>()
+          .range(all.length, all.length + 999).overrideTypes<Entry[], { merge: false }>()
         if (!active) return
         if (error || count === null || (data.length === 0 && all.length < count)) {
-          setLoadError(`Could not load decisions: ${error?.message ?? 'Could not retrieve all decisions.'}`)
+          setLoadError(`Could not load ${plural}: ${error?.message ?? `Could not retrieve all ${plural}.`}`)
           setLoadedVersion(version)
           return
         }
@@ -98,55 +105,55 @@ export default function LifeDecisions({ userId, targetDecision }: { userId: stri
     }
     void load()
     return () => { active = false }
-  }, [userId, version])
+  }, [userId, version, table, plural])
 
   useEffect(() => {
-    if (loading || loadError || !targetDecision || navigated.current) return
-    const target = document.getElementById(`life-decision-${targetDecision}`)
+    if (loading || loadError || !targetEntry || navigated.current) return
+    const target = document.getElementById(`life-${kind}-${targetEntry}`)
     if (target) {
       navigated.current = true
       target.focus({ preventScroll: true })
       target.scrollIntoView({ block: 'center' })
     }
-  }, [loading, loadError, targetDecision])
+  }, [loading, loadError, targetEntry, kind])
 
-  async function save(event: FormEvent, fields: LifeDecisionFields, entry?: Decision) {
+  async function save(event: FormEvent, fields: LifeEntryFields, entry?: Entry) {
     event.preventDefault()
-    const validated = lifeDecisionValues(fields)
+    const validated = lifeEntryValues(fields, kind)
     if (validated.error) { setError(validated.error); return }
     setSaving(true)
     setError(null)
     setSuccess(null)
     const result = entry
-      ? await supabase.from('life_decisions').update(validated.values)
+      ? await supabase.from(table).update(validated.values)
         .eq('user_id', userId).eq('id', entry.id).eq('revision', entry.revision)
-        .select(columns).maybeSingle().overrideTypes<Decision | null, { merge: false }>()
-      : await supabase.from('life_decisions').insert({ ...validated.values, user_id: userId })
-        .select(columns).single().overrideTypes<Decision, { merge: false }>()
-    if (result.error) setError(`Could not save decision: ${result.error.message}`)
-    else if (!result.data) setError('This decision changed or was removed elsewhere. Reload the page before trying again.')
+        .select(columns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
+      : await supabase.from(table).insert({ ...validated.values, user_id: userId })
+        .select(columns).single().overrideTypes<Entry, { merge: false }>()
+    if (result.error) setError(`Could not save ${kind}: ${result.error.message}`)
+    else if (!result.data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
     else {
       const saved = result.data
       setEntries((current) => entry ? current.map((item) => item.id === entry.id ? saved : item) : [saved, ...current])
       if (entry) setEditing(null)
-      else setDraft(emptyLifeDecisionFields)
-      setSuccess(entry ? 'Decision updated.' : 'Decision added.')
+      else setDraft(emptyLifeEntryFields)
+      setSuccess(`${label} ${entry ? 'updated' : 'added'}.`)
     }
     setSaving(false)
   }
 
-  async function toggleHold(entry: Decision) {
+  async function toggleHold(entry: Entry) {
     setSaving(true)
     setError(null)
     setSuccess(null)
-    const { data, error } = await supabase.from('life_decisions').update({ on_hold: !entry.on_hold })
+    const { data, error } = await supabase.from(table).update({ on_hold: !entry.on_hold })
       .eq('user_id', userId).eq('id', entry.id).eq('revision', entry.revision)
-      .select(columns).maybeSingle().overrideTypes<Decision | null, { merge: false }>()
-    if (error) setError(`Could not update decision: ${error.message}`)
-    else if (!data) setError('This decision changed or was removed elsewhere. Reload the page before trying again.')
+      .select(columns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
+    if (error) setError(`Could not update ${kind}: ${error.message}`)
+    else if (!data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
-      setSuccess('Decision updated.')
+      setSuccess(`${label} updated.`)
     }
     setSaving(false)
   }
@@ -155,36 +162,36 @@ export default function LifeDecisions({ userId, targetDecision }: { userId: stri
     if (!pendingDelete) return
     setSaving(true)
     setError(null)
-    const { data, error } = await supabase.from('life_decisions').delete()
+    const { data, error } = await supabase.from(table).delete()
       .eq('user_id', userId).eq('id', pendingDelete.id).eq('revision', pendingDelete.revision).select('id').maybeSingle()
-    if (error) setError(`Could not delete decision: ${error.message}`)
-    else if (!data) setError('This decision changed or was removed elsewhere. Reload the page before trying again.')
+    if (error) setError(`Could not delete ${kind}: ${error.message}`)
+    else if (!data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
     else {
       setEntries((current) => current.filter((entry) => entry.id !== pendingDelete.id))
       setPendingDelete(null)
-      setSuccess('Decision deleted.')
+      setSuccess(`${label} deleted.`)
     }
     setSaving(false)
   }
 
   return <Card className="shadow-sm border-secondary mb-4">
-    <Card.Header><h2 className="h5 mb-0">Decisions</h2></Card.Header>
+    <Card.Header><h2 className="h5 mb-0">{heading}</h2></Card.Header>
     <Card.Body>
-      {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading decisions...</span></Spinner>
+      {loading ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading {plural}...</span></Spinner>
         : loadError ? <Alert variant="danger" role="alert">{loadError}{' '}
           <Button size="sm" variant="outline-danger" onClick={() => setVersion((current) => current + 1)}>Retry</Button>
         </Alert> : <>
           {error && !pendingDelete && <Alert variant="danger" role="alert" dismissible onClose={() => setError(null)}>{error}</Alert>}
           {success && <Alert variant="success" role="status" dismissible onClose={() => setSuccess(null)}>{success}</Alert>}
           <Form onSubmit={(event) => void save(event, draft)} className="mb-4">
-            <h3 className="h6">Add a decision</h3>
-            <DecisionFields id="new-decision" fields={draft} disabled={saving} onChange={setDraft} />
-            <Button type="submit" className="mt-3" disabled={saving || editing !== null}>Add decision</Button>
+            <h3 className="h6">Add {article}</h3>
+            <EntryFields id={`new-${kind}`} fields={draft} disabled={saving} onChange={setDraft} />
+            <Button type="submit" className="mt-3" disabled={saving || editing !== null}>Add {kind}</Button>
           </Form>
-          {entries.length === 0 ? <p className="text-secondary mb-0">No decisions yet.</p> : <ListGroup>
-            {entries.map((entry) => <ListGroup.Item key={entry.id} id={`life-decision-${entry.id}`} tabIndex={-1}>
+          {entries.length === 0 ? <p className="text-secondary mb-0">No {plural} yet.</p> : <ListGroup>
+            {entries.map((entry) => <ListGroup.Item key={entry.id} id={`life-${kind}-${entry.id}`} tabIndex={-1}>
               {editing?.id === entry.id ? <Form onSubmit={(event) => void save(event, edit, entry)}>
-                <DecisionFields id={`edit-decision-${entry.id}`} fields={edit} disabled={saving} onChange={setEdit} />
+                <EntryFields id={`edit-${kind}-${entry.id}`} fields={edit} disabled={saving} onChange={setEdit} />
                 <div className="d-flex gap-2 mt-2">
                   <Button size="sm" type="submit" disabled={saving}>Save</Button>
                   <Button size="sm" type="button" variant="outline-secondary" disabled={saving}
@@ -202,10 +209,10 @@ export default function LifeDecisions({ userId, targetDecision }: { userId: stri
                     aria-label={`${entry.on_hold ? 'Remove hold' : 'Put on hold'}: ${entry.title}`}
                     onClick={() => void toggleHold(entry)}>{entry.on_hold ? 'Remove hold' : 'Put on hold'}</Button>
                   <Button size="sm" variant="outline-primary" disabled={saving || editing !== null}
-                    aria-label={`Edit decision: ${entry.title}`}
+                    aria-label={`Edit ${kind}: ${entry.title}`}
                     onClick={() => { setEditing(entry); setEdit(fieldsFor(entry)); setError(null); setSuccess(null) }}>Edit</Button>
                   <Button size="sm" variant="outline-danger" disabled={saving || editing !== null}
-                    aria-label={`Delete decision: ${entry.title}`}
+                    aria-label={`Delete ${kind}: ${entry.title}`}
                     onClick={() => { setPendingDelete(entry); setError(null); setSuccess(null) }}>Delete</Button>
                 </div>
               </>}

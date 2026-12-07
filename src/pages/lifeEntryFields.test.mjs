@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { emptyLifeEntryFields, lifeEntryValues } from './lifeEntryFields.ts'
+
+test('validates decision title, optional comment and priority', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'decision').error, /decision/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'x'.repeat(201) }, 'decision').error, /200/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Choice', comment: 'x'.repeat(2001) }, 'decision').error, /2000/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Choice', priority: '6' }, 'decision').error, /priority/)
+})
+
+test('normalizes decisions with optional fields and independent hold', () => {
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: ' Choice ', comment: '  ' }, 'decision').values,
+    { title: 'Choice', comment: null, priority: null, on_hold: false })
+  assert.deepEqual(lifeEntryValues({ title: 'Choice', comment: ' Details ', priority: '5', onHold: true }, 'decision').values,
+    { title: 'Choice', comment: 'Details', priority: 5, on_hold: true })
+})
+
+test('validates and normalizes idea fields', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'idea').error, /idea/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Idea', priority: '0' }, 'idea').error, /priority/)
+  assert.deepEqual(lifeEntryValues({ title: ' Idea ', comment: ' Note ', priority: '3', onHold: true }, 'idea').values,
+    { title: 'Idea', comment: 'Note', priority: 3, on_hold: true })
+})
