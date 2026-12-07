@@ -79,6 +79,7 @@ function LifeTodos({ userId, initialSection, targetAction }: { userId: string; i
     effort: emptyLifeTodoFields('effort'),
     menial: emptyLifeTodoFields('menial'),
     'no hurry': emptyLifeTodoFields('no hurry'),
+    priorities: emptyLifeTodoFields('priorities'),
     unsorted: emptyLifeTodoFields('unsorted'),
   })
   const [editing, setEditing] = useState<LifeTodo | null>(null)

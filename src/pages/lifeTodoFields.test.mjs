@@ -27,3 +27,12 @@ test('normalizes optional comments and rejects oversized comments', () => {
   assert.equal(lifeTodoValues({ ...empty, title: 'Action', comment: '  \n ' }).values.comment, null)
   assert.match(lifeTodoValues({ ...empty, title: 'Action', comment: 'x'.repeat(2001) }).error, /2000/)
 })
+
+test('creates priorities actions with the same optional fields as other sections', () => {
+  const fields = emptyLifeTodoFields('priorities')
+  assert.deepEqual(lifeTodoValues({
+    ...fields, title: '  Action  ', comment: '  Details  ', priority: '3', isPriority: true, onHold: true,
+  }).values, {
+    title: 'Action', section: 'priorities', comment: 'Details', priority: 3, is_priority: true, on_hold: true,
+  })
+})

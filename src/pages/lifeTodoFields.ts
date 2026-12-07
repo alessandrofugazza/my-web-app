@@ -2,6 +2,7 @@ export const lifeTodoSections = [
   { id: 'effort', label: 'Effort' },
   { id: 'menial', label: 'Menial' },
   { id: 'no hurry', label: 'No hurry' },
+  { id: 'priorities', label: 'Priorities' },
   { id: 'unsorted', label: 'Unsorted' },
 ] as const
 export type LifeTodoSection = typeof lifeTodoSections[number]['id']

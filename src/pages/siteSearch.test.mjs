@@ -57,3 +57,9 @@ test('finds comments and nested extension URLs and distinguishes page navigation
   assert.equal(note.direct, false)
   assert.equal(note.href, '/extension-data')
 })
+
+test('opens a priorities action in its Life section', () => {
+  const action = searchRow(source('life_todos'), { id: 'a', title: 'Action', section: 'priorities' }, 'action')
+  assert.equal(action.href, '/life?section=priorities&action=a')
+  assert.equal(action.direct, true)
+})
