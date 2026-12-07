@@ -21,31 +21,34 @@ interface Entry {
   id: string
   title: string
   comment: string | null
-  priority: number | null
-  on_hold: boolean
+  priority?: number | null
+  on_hold?: boolean
   revision: string
 }
 
-const columns = 'id, title, comment, priority, on_hold, revision'
+const statusColumns = 'id, title, comment, priority, on_hold, revision'
 
-function isEntry(value: unknown): value is Entry {
+function isEntry(value: unknown, withStatus: boolean): value is Entry {
   if (!isJsonObject(value)) return false
   const entry = value
-  return typeof entry.id === 'string' && typeof entry.title === 'string'
-    && (entry.comment === null || typeof entry.comment === 'string')
-    && (entry.priority === null || (typeof entry.priority === 'number' && Number.isInteger(entry.priority)
-      && entry.priority >= 1 && entry.priority <= 5))
-    && typeof entry.on_hold === 'boolean' && typeof entry.revision === 'string'
+  const base = typeof entry.id === 'string' && typeof entry.title === 'string'
+    && (entry.comment === null || typeof entry.comment === 'string') && typeof entry.revision === 'string'
+  if (!base) return false
+  if (!withStatus) return true
+  return (entry.priority === null || (typeof entry.priority === 'number' && Number.isInteger(entry.priority)
+    && entry.priority >= 1 && entry.priority <= 5))
+    && typeof entry.on_hold === 'boolean'
 }
 
 function fieldsFor(entry: Entry): LifeEntryFields {
-  return { title: entry.title, comment: entry.comment ?? '', priority: entry.priority?.toString() ?? '', onHold: entry.on_hold }
+  return { title: entry.title, comment: entry.comment ?? '', priority: entry.priority?.toString() ?? '', onHold: entry.on_hold ?? false }
 }
 
-function EntryFields({ id, fields, disabled, onChange }: {
+function EntryFields({ id, fields, disabled, minimal, onChange }: {
   id: string
   fields: LifeEntryFields
   disabled: boolean
+  minimal: boolean
   onChange: (fields: LifeEntryFields) => void
 }) {
   return <>
@@ -59,27 +62,36 @@ function EntryFields({ id, fields, disabled, onChange }: {
       <CommentInput value={fields.comment} maxLength={2000} disabled={disabled}
         onChange={(comment) => onChange({ ...fields, comment })} />
     </Form.Group>
-    <Form.Group controlId={`${id}-priority`} className="mt-2">
-      <Form.Label>Priority (optional)</Form.Label>
-      <Form.Select value={fields.priority} disabled={disabled}
-        onChange={(event) => onChange({ ...fields, priority: event.target.value })}>
-        <option value="">Not set</option>
-        {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
-      </Form.Select>
-    </Form.Group>
-    <Form.Check id={`${id}-hold`} type="switch" className="mt-2" label="On hold" checked={fields.onHold}
-      disabled={disabled} onChange={(event) => onChange({ ...fields, onHold: event.target.checked })} />
+    {!minimal && <>
+      <Form.Group controlId={`${id}-priority`} className="mt-2">
+        <Form.Label>Priority (optional)</Form.Label>
+        <Form.Select value={fields.priority} disabled={disabled}
+          onChange={(event) => onChange({ ...fields, priority: event.target.value })}>
+          <option value="">Not set</option>
+          {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+        </Form.Select>
+      </Form.Group>
+      <Form.Check id={`${id}-hold`} type="switch" className="mt-2" label="On hold" checked={fields.onHold}
+        disabled={disabled} onChange={(event) => onChange({ ...fields, onHold: event.target.checked })} />
+    </>}
   </>
 }
 
 export default function LifeEntries({ userId, targetEntry, kind }: {
-  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought'
+  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought' | 'reminder'
 }) {
-  const table = kind === 'decision' ? 'life_decisions' : kind === 'idea' ? 'life_ideas' : 'life_back_of_mind'
-  const plural = kind === 'decision' ? 'decisions' : kind === 'idea' ? 'ideas' : 'thoughts'
-  const heading = kind === 'decision' ? 'Decisions' : kind === 'idea' ? 'Ideas' : 'Back of my mind'
-  const label = kind === 'decision' ? 'Decision' : kind === 'idea' ? 'Idea' : 'Thought'
-  const article = kind === 'decision' ? 'a decision' : kind === 'idea' ? 'an idea' : 'a thought'
+  const table = kind === 'decision' ? 'life_decisions' : kind === 'idea' ? 'life_ideas'
+    : kind === 'thought' ? 'life_back_of_mind' : 'life_keep_in_mind'
+  const plural = kind === 'decision' ? 'decisions' : kind === 'idea' ? 'ideas'
+    : kind === 'thought' ? 'thoughts' : 'entries'
+  const heading = kind === 'decision' ? 'Decisions' : kind === 'idea' ? 'Ideas'
+    : kind === 'thought' ? 'Back of my mind' : 'Keep in mind'
+  const label = kind === 'decision' ? 'Decision' : kind === 'idea' ? 'Idea'
+    : kind === 'thought' ? 'Thought' : 'Entry'
+  const article = kind === 'decision' ? 'a decision' : kind === 'idea' ? 'an idea'
+    : kind === 'thought' ? 'a thought' : 'an entry'
+  const minimal = kind === 'reminder'
+  const columns = minimal ? 'id, title, comment, revision' : statusColumns
   const [entries, setEntries] = useState<Entry[]>([])
   const [draft, setDraft] = useState<LifeEntryFields>(emptyLifeEntryFields)
   const [editing, setEditing] = useState<Entry | null>(null)
@@ -124,7 +136,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
     }
     void load()
     return () => { active = false }
-  }, [userId, version, table, plural])
+  }, [userId, version, table, plural, columns])
 
   useEffect(() => {
     if (loading || loadError || tags.loadError || !targetEntry || navigated.current) return
@@ -156,20 +168,21 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
     setError(null)
     setSuccess(null)
     const selectedTags = entry ? editTagIds : draftTagIds
+    const values = minimal ? { title: validated.values.title, comment: validated.values.comment } : validated.values
     const result = kind === 'idea'
       ? await supabase.rpc('website_save_life_idea', {
         p_id: entry?.id ?? null, p_revision: entry?.revision ?? null,
         p_title: validated.values.title, p_comment: validated.values.comment, p_priority: validated.values.priority,
         p_on_hold: validated.values.on_hold, p_tag_ids: selectedTags,
       })
-      : entry ? await supabase.from(table).update(validated.values)
+      : entry ? await supabase.from(table).update(values)
         .eq('user_id', userId).eq('id', entry.id).eq('revision', entry.revision)
         .select(columns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
-      : await supabase.from(table).insert({ ...validated.values, user_id: userId })
+      : await supabase.from(table).insert({ ...values, user_id: userId })
         .select(columns).single().overrideTypes<Entry, { merge: false }>()
     if (result.error) setError(`Could not save ${kind}: ${result.error.message}`)
     else if (!result.data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
-    else if (!isEntry(result.data)) setError(`The server returned an invalid ${kind}. Reload the page before trying again.`)
+    else if (!isEntry(result.data, !minimal)) setError(`The server returned an invalid ${kind}. Reload the page before trying again.`)
     else {
       const saved = result.data
       setEntries((current) => entry ? current.map((item) => item.id === entry.id ? saved : item) : [saved, ...current])
@@ -230,7 +243,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
           }} />}
           <Form onSubmit={(event) => void save(event, draft)} className="mb-4">
             <h3 className="h6">Add {article}</h3>
-            <EntryFields id={`new-${kind}`} fields={draft} disabled={busy} onChange={setDraft} />
+            <EntryFields id={`new-${kind}`} fields={draft} disabled={busy} minimal={minimal} onChange={setDraft} />
             {kind === 'idea' && <IdeaTagFields id="new-idea" tags={tags.tags} selected={draftTagIds}
               newName={draftTagName} disabled={busy || editing !== null} onChange={setDraftTagIds}
               onNameChange={setDraftTagName} onCreate={() => void createTag(false)} />}
@@ -239,7 +252,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
           {entries.length === 0 ? <p className="text-secondary mb-0">No {plural} yet.</p> : <ListGroup>
             {entries.map((entry) => <ListGroup.Item key={entry.id} id={`life-${kind}-${entry.id}`} tabIndex={-1}>
               {editing?.id === entry.id ? <Form onSubmit={(event) => void save(event, edit, entry)}>
-                <EntryFields id={`edit-${kind}-${entry.id}`} fields={edit} disabled={busy} onChange={setEdit} />
+                <EntryFields id={`edit-${kind}-${entry.id}`} fields={edit} disabled={busy} minimal={minimal} onChange={setEdit} />
                 {kind === 'idea' && <IdeaTagFields id={`edit-idea-${entry.id}`} tags={tags.tags} selected={editTagIds}
                   newName={editTagName} disabled={busy} onChange={setEditTagIds}
                   onNameChange={setEditTagName} onCreate={() => void createTag(true)} />}
@@ -252,15 +265,15 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
                 <strong className="text-break">{entry.title}</strong>
                 {entry.comment && <CommentBlock text={entry.comment} />}
                 <div className="d-flex flex-wrap gap-2 mt-2">
-                  {entry.priority !== null && <Badge bg="secondary">Priority: {entry.priority}/5</Badge>}
+                  {entry.priority != null && <Badge bg="secondary">Priority: {entry.priority}/5</Badge>}
                   {entry.on_hold && <Badge bg="secondary">On hold</Badge>}
                   {kind === 'idea' && tags.assignments.filter((item) => item.idea_id === entry.id).map((item) =>
                     <Badge bg="info" text="dark" key={item.tag_id}>{tags.tags.find((tag) => tag.id === item.tag_id)?.name ?? `Unavailable tag (${item.tag_id})`}</Badge>)}
                 </div>
                 <div className="d-flex flex-wrap gap-2 mt-2">
-                  <Button size="sm" variant="outline-secondary" disabled={busy || editing !== null}
+                  {!minimal && <Button size="sm" variant="outline-secondary" disabled={busy || editing !== null}
                     aria-label={`${entry.on_hold ? 'Remove hold' : 'Put on hold'}: ${entry.title}`}
-                    onClick={() => void toggleHold(entry)}>{entry.on_hold ? 'Remove hold' : 'Put on hold'}</Button>
+                    onClick={() => void toggleHold(entry)}>{entry.on_hold ? 'Remove hold' : 'Put on hold'}</Button>}
                   <Button size="sm" variant="outline-primary" disabled={busy || editing !== null}
                     aria-label={`Edit ${kind}: ${entry.title}`}
                     onClick={() => {

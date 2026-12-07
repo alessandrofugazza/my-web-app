@@ -90,3 +90,10 @@ test('finds a back-of-my-mind entry by comment and opens it directly', () => {
   assert.equal(result.direct, true)
   assert.equal(result.excerpt, 'Remember this later')
 })
+
+test('finds a keep-in-mind entry and opens it directly', () => {
+  const result = searchRow(source('life_keep_in_mind'), { id: 'k', title: 'Note', comment: 'Important detail' }, 'detail')
+  assert.equal(result.href, '/life?section=keep-in-mind&reminder=k')
+  assert.equal(result.direct, true)
+  assert.equal(result.excerpt, 'Important detail')
+})

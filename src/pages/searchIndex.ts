@@ -28,6 +28,7 @@ export const searchSources: SearchSource[] = [
   { table: 'life_decisions', area: 'Life', kind: 'Decision', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_ideas', area: 'Life', kind: 'Idea', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_back_of_mind', area: 'Life', kind: 'Back of my mind', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_keep_in_mind', area: 'Life', kind: 'Keep in mind', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
@@ -121,6 +122,10 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
   } else if (source.table === 'life_back_of_mind') {
     params.set('section', 'back-of-my-mind')
     params.set('thought', id)
+    direct = true
+  } else if (source.table === 'life_keep_in_mind') {
+    params.set('section', 'keep-in-mind')
+    params.set('reminder', id)
     direct = true
   } else if (source.table === 'life_idea_tags') {
     params.set('section', 'ideas')
