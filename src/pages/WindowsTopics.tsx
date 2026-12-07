@@ -26,7 +26,6 @@ import TopicLabelFields from './TopicLabelFields'
 import TopicLabelManager from './TopicLabelManager'
 import TopicStatusFields from './TopicStatusFields'
 import TopicSubtopics from './TopicSubtopics'
-import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyTopicWorkspaceCounts, parseTopicWorkspaceCounts } from './topicWorkspaceCounts'
 import type { TopicWorkspaceCounts } from './topicWorkspaceCounts'
 import { combineNoteTopics, countUnratedWebsiteTopics, filterNoteTopics, renameWebsiteTopic, sortNoteTopics } from './noteTopics'
@@ -43,7 +42,6 @@ const noteSections = [
   { id: 'lists', label: 'Lists', icon: 'M4 5h16M4 12h16M4 19h16 M2 5h.01M2 12h.01M2 19h.01' },
   { id: 'projects', label: 'Projects', icon: 'M3 7h7l2 2h9v11H3z M3 7V4h7l2 2' },
   { id: 'protocols', label: 'Protocols', icon: 'M6 3h12v18H6z M9 7h6M9 11h6M9 15h6' },
-  { id: 'check-out', label: 'Things to check out', icon: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z M17 17l4 4' },
 ] as const
 
 type NoteSection = typeof noteSections[number]['id']
@@ -272,8 +270,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
   const [protocolsStatus, setProtocolsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [protocolsDirty, setProtocolsDirty] = useState(false)
   const [protocolsBusy, setProtocolsBusy] = useState(false)
-  const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
-  const [checkOutBusy, setCheckOutBusy] = useState(false)
   const handleBufferStatus = useCallback((count: number | null, hasError: boolean) => {
     setBufferStatus({ count, hasError })
   }, [])
@@ -318,7 +314,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
   const [nameDirty, setNameDirty] = useState(false)
   const [subtopicsDirty, setSubtopicsDirty] = useState(false)
   const [labelsDirty, setLabelsDirty] = useState(false)
-  const [checkOutDirty, setCheckOutDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [bufferBusy, setBufferBusy] = useState(false)
   const [classificationBusy, setClassificationBusy] = useState(false)
@@ -393,7 +388,7 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
   }, [revision, userId, notifySuccess])
 
   useEffect(() => {
-    if (!dirty && !bufferDirty && !classificationDirty && !nameDirty && !subtopicsDirty && !labelsDirty && !checkOutDirty && !topicName
+    if (!dirty && !bufferDirty && !classificationDirty && !nameDirty && !subtopicsDirty && !labelsDirty && !topicName
       && !newTopicCategory && newTopicTags.length === 0 && !newTopicLabelDraft
       && newTopicRelevance === null && !newTopicOnHold && !newTopicHoldComment) return
     function warn(event: BeforeUnloadEvent) {
@@ -417,7 +412,7 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [dirty, bufferDirty, classificationDirty, nameDirty, subtopicsDirty, labelsDirty, checkOutDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
+  }, [dirty, bufferDirty, classificationDirty, nameDirty, subtopicsDirty, labelsDirty, topicName, newTopicCategory, newTopicTags, newTopicLabelDraft,
     newTopicRelevance, newTopicOnHold, newTopicHoldComment])
 
   async function addWebsiteTopic(event: FormEvent) {
@@ -507,7 +502,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
     lists: listsDirty,
     projects: projectsDirty,
     protocols: protocolsDirty,
-    'check-out': checkOutDirty,
   }
   const sectionError: Record<NoteSection, boolean> = {
     topics: !!labels.loadError || (!loading && !!(error || websiteError || classificationsError || (!countsLoading && countsResult?.error))),
@@ -515,14 +509,13 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
     lists: listsStatus.hasError,
     projects: projectsStatus.hasError,
     protocols: protocolsStatus.hasError,
-    'check-out': !!checkOutLoadError,
   }
   const bufferHasNotes = bufferStatus.count !== null && bufferStatus.count > 0
   const hasLists = listsStatus.count !== null && listsStatus.count > 0
   const hasProjects = projectsStatus.count !== null && projectsStatus.count > 0
   const hasProtocols = protocolsStatus.count !== null && protocolsStatus.count > 0
   const saving = topicSaving || busy || bufferBusy || classificationBusy || nameBusy || subtopicsBusy
-    || labels.saving || newTopicLabelCreating || listsBusy || projectsBusy || protocolsBusy || checkOutBusy
+    || labels.saving || newTopicLabelCreating || listsBusy || projectsBusy || protocolsBusy
 
   return (
     <div className="my-4">
@@ -579,10 +572,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
       <NoteBuffer userId={userId} topics={topics} revision={bufferRevision}
         onDirtyChange={setBufferDirty} onBusyChange={setBufferBusy} onSuccess={notifySuccess}
         onStatusChange={handleBufferStatus} />
-      </div>
-      <div id="note-section-check-out" hidden={activeSection !== 'check-out'}>
-      <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
-        onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
       </div>
       <div id="note-section-lists" hidden={activeSection !== 'lists'}>
       <NoteLists userId={userId} onDirtyChange={setListsDirty} onBusyChange={setListsBusy}

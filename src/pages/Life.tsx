@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Badge from 'react-bootstrap/Badge'
@@ -7,6 +7,8 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
+import Toast from 'react-bootstrap/Toast'
+import ToastContainer from 'react-bootstrap/ToastContainer'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import CommentInput from '../components/CommentInput'
@@ -14,6 +16,7 @@ import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
 import LifeEntries from './LifeEntries'
+import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
 import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
 
@@ -76,7 +79,7 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
   targetDecision: string | null; targetIdea: string | null; targetThought: string | null
   targetReminder: string | null
-  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind'
+  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out'
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -98,7 +101,41 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [checkOutDirty, setCheckOutDirty] = useState(false)
+  const [checkOutBusy, setCheckOutBusy] = useState(false)
+  const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
+  const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
+  const nextNotificationId = useRef(0)
+  const notifySuccess = useCallback((message: string) => {
+    const id = nextNotificationId.current++
+    setNotifications((current) => [...current, { id, message }])
+  }, [])
   const loading = version !== loadedVersion
+
+  useEffect(() => {
+    if (!checkOutDirty) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+    }
+    function warnOnNavigation(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const link = target.closest('a[href]')
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
+      const destination = new URL(link.href)
+      if (destination.origin === window.location.origin && destination.pathname !== window.location.pathname
+        && !window.confirm('Discard unsaved Life changes?')) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    document.addEventListener('click', warnOnNavigation, true)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      document.removeEventListener('click', warnOnNavigation, true)
+    }
+  }, [checkOutDirty])
 
   useEffect(() => {
     let active = true
@@ -300,6 +337,16 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
           </svg>
           <span>Keep in mind</span>
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'check-out' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'check-out'} aria-controls="life-section-check-out" onClick={() => setView('check-out')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z M17 17l4 4" />
+          </svg>
+          <span>Things to check out</span>
+          {checkOutDirty && <span className="small">Unsaved changes</span>}
+          {checkOutLoadError && <span className="small">Load error</span>}
+        </Button>
       </nav>
       <div id="life-section-todo" hidden={view !== 'todo'}>
       <Card className="shadow-sm border-secondary mb-4">
@@ -354,6 +401,30 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
       <div id="life-section-keep-in-mind" hidden={view !== 'keep-in-mind'}>
         <LifeEntries userId={userId} kind="reminder" targetEntry={targetReminder} />
       </div>
+      <div id="life-section-check-out" hidden={view !== 'check-out'}>
+        <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
+          onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
+      </div>
+      <ToastContainer position="bottom-end" className="position-fixed p-3" style={{ zIndex: 1100 }} aria-live="polite">
+        {checkOutBusy && (
+          <Toast bg="primary" role="status">
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <Spinner as="span" animation="border" size="sm" aria-hidden="true" />
+              <span>Saving changes...</span>
+            </Toast.Body>
+          </Toast>
+        )}
+        {notifications.map((notification) => (
+          <Toast key={notification.id} bg="success" autohide delay={5000} role="status"
+            onClose={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))}>
+            <Toast.Body className="text-white d-flex justify-content-between align-items-start gap-3">
+              <span>{notification.message}</span>
+              <button type="button" className="btn-close btn-close-white" aria-label="Dismiss notification"
+                onClick={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))} />
+            </Toast.Body>
+          </Toast>
+        ))}
+      </ToastContainer>
       <ConfirmDeleteModal show={pendingDelete !== null} message={`Permanently delete "${pendingDelete?.title ?? ''}"?`}
         error={error} busy={saving} onCancel={() => { setPendingDelete(null); setError(null) }} onConfirm={() => void remove()} />
     </>
@@ -365,7 +436,7 @@ export default function Life() {
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
   const section = params.get('section')
-  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' ? section : 'todo'
+  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' ? section : 'todo'
   return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
     targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')}

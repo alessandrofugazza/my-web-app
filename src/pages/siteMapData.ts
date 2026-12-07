@@ -37,7 +37,6 @@ export const siteMap: SiteMapNode[] = [
       { label: 'Lists', href: '/note-keeping?section=lists' },
       { label: 'Projects', href: '/note-keeping?section=projects' },
       { label: 'Protocols', href: '/note-keeping?section=protocols' },
-      { label: 'Things to check out', href: '/note-keeping?section=check-out' },
     ],
   },
   {
@@ -57,6 +56,7 @@ export const siteMap: SiteMapNode[] = [
       { label: 'Ideas', href: '/life?section=ideas', children: [{ label: 'Idea tags' }] },
       { label: 'Back of my mind', href: '/life?section=back-of-my-mind' },
       { label: 'Keep in mind', href: '/life?section=keep-in-mind' },
+      { label: 'Things to check out', href: '/life?section=check-out' },
     ],
   },
   {

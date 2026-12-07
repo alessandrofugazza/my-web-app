@@ -97,3 +97,11 @@ test('finds a keep-in-mind entry and opens it directly', () => {
   assert.equal(result.direct, true)
   assert.equal(result.excerpt, 'Important detail')
 })
+
+test('opens things to check out in the Life page', () => {
+  const entry = searchRow(source('note_check_entries'), { id: 'c', title: 'A talk', comment: 'Watch soon' }, 'watch')
+  assert.equal(entry.href, '/life?section=check-out')
+  assert.equal(entry.area, 'Life')
+  const category = searchRow(source('note_check_categories'), { id: 'g', name: 'Videos' }, 'videos')
+  assert.equal(category.href, '/life?section=check-out')
+})

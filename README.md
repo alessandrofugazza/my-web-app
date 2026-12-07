@@ -48,6 +48,11 @@ Back of my mind holds separate entries with a title, optional comment and
 priority (1 to 5), and an on-hold toggle; add, edit, or delete them.
 Keep in mind holds separate entries with just a title and an optional comment;
 add, edit, or delete them.
+The **Things to check out** section (moved from Note Keeping) is separate from
+topics. Add entries with a title, a required category, and optional priority
+(1–5), details, and HTTP(S) link. Create, rename, and delete its own categories;
+assigned categories cannot be deleted. Entries remain until deleted. These
+entries are separate from each topic's things-to-check-out list in Note Keeping.
 
 ## Note Keeping
 
@@ -122,16 +127,12 @@ Each topic also has a separate subtopics-to-learn list, with optional priority
 (1–5), comment, and on-hold status with an optional reason. Hold reasons are
 retained when the hold is turned off.
 Each topic also has its own things-to-check-out list with a title and optional
-comment and HTTP(S) link. These entries are separate from the page-wide list and
-are deleted with the topic.
+comment and HTTP(S) link. These entries are separate from the Life page's
+Things to check out section and are deleted with the topic.
 Use the icon grid to switch between Note Keeping sections; Topics is shown first.
 Drafts and filters are retained when switching sections, and the grid indicates
 unsaved changes, load errors, and notes in the buffer.
 The notes buffer tile is outlined when it contains notes.
-The **Things to check out** section is separate from topics. Add
-entries with a title, a required category, and optional priority (1–5),
-details, and HTTP(S) link. Create, rename, and delete its own categories;
-assigned categories cannot be deleted. Entries remain until deleted.
 
 The notes buffer is shared across topics. Add, edit, or delete notes, with an
 optional comment on each note.
