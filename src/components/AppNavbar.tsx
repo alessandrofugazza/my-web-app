@@ -16,6 +16,9 @@ function AppNavbar() {
             <Nav.Link as={NavLink} to="/" end>
               Home
             </Nav.Link>
+            <Nav.Link as={NavLink} to="/search">
+              Search
+            </Nav.Link>
             <Nav.Link as={NavLink} to="/bg-music">
               Background Music
             </Nav.Link>

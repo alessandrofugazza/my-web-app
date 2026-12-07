@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
@@ -6,6 +6,7 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
+import { useSearchParams } from 'react-router-dom'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
 import CommentText, { CommentBlock } from '../components/CommentText'
@@ -36,6 +37,9 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
   onSuccess: (message: string) => void
   onStatusChange: (count: number | null, hasError: boolean) => void
 }) {
+  const [params] = useSearchParams()
+  const targetEntry = params.get('section') === 'buffer' ? params.get('entry') : null
+  const navigated = useRef(false)
   const [notes, setNotes] = useState<BufferNote[]>([])
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -126,6 +130,15 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
   }
 
   const loading = loadedRevision !== revision
+  useEffect(() => {
+    if (loading || loadError || !targetEntry || navigated.current) return
+    const target = document.getElementById(`buffer-entry-${targetEntry}`)
+    if (target) {
+      navigated.current = true
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, loadError, targetEntry])
   useEffect(() => { onStatusChange(loading || loadError ? null : notes.length, !!loadError) },
     [loading, loadError, notes.length, onStatusChange])
   return (
@@ -151,7 +164,7 @@ export default function NoteBuffer({ userId, topics, revision, onDirtyChange, on
               {notes.length === 0 ? <p className="text-secondary mb-0">No notes in the buffer.</p> : (
                 <ListGroup>
                   {notes.map((note) => (
-                    <ListGroup.Item key={note.id}>
+                    <ListGroup.Item key={note.id} id={`buffer-entry-${note.id}`} tabIndex={-1}>
                       {editing?.id === note.id ? (
                         <Form onSubmit={(event) => void saveEdit(event)}>
                           <CommentInput rows={3} aria-label="Edit buffer note" value={editText}

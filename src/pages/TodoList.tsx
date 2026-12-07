@@ -13,6 +13,7 @@ import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
 import Toast from 'react-bootstrap/Toast'
 import ToastContainer from 'react-bootstrap/ToastContainer'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { filterTasks, isTodoRatingFilter } from './todoFilter'
@@ -116,14 +117,17 @@ function RatingSlider({ id, label, value, onChange }: {
   )
 }
 
-function TodoListForUser({ userId, listType, onSuccess }: {
+function TodoListForUser({ userId, listType, targetTask, targetSubtask, onSuccess }: {
   userId: string
   listType: TodoListType
+  targetTask: string | null
+  targetSubtask: string | null
   onSuccess: (message: string) => void
 }) {
   const [tasks, setTasks] = useState<TodoTask[]>([])
   const [subtasks, setSubtasks] = useState<TodoSubtask[]>([])
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(targetSubtask ? targetTask : null)
+  const navigated = useRef(false)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -170,6 +174,16 @@ function TodoListForUser({ userId, listType, onSuccess }: {
     void loadTasks()
     return () => { active = false }
   }, [userId, listType])
+
+  useEffect(() => {
+    if (loading || loadFailed || !targetTask || navigated.current) return
+    const target = document.getElementById(targetSubtask ? `subtask-${targetSubtask}` : `todo-task-${targetTask}`)
+    if (target) {
+      navigated.current = true
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, loadFailed, targetTask, targetSubtask])
 
   async function addTask(event: FormEvent) {
     event.preventDefault()
@@ -452,6 +466,8 @@ function TodoListForUser({ userId, listType, onSuccess }: {
           return (
           <ListGroup.Item
             key={task.id}
+            id={`todo-task-${task.id}`}
+            tabIndex={-1}
             className={[
               completing ? 'todo-completing' : '',
               dropHint?.id === task.id ? (dropHint.after ? 'todo-drop-after' : 'todo-drop-before') : '',
@@ -793,6 +809,10 @@ function TodoListForUser({ userId, listType, onSuccess }: {
 
 function TodoList() {
   const { session } = useAuth()
+  const [params] = useSearchParams()
+  const initialList = params.get('list') === 'daily' ? 'daily' : 'regular'
+  const targetTask = params.get('task')
+  const targetSubtask = params.get('subtask')
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
   const nextNotificationId = useRef(0)
   function notifySuccess(message: string) {
@@ -815,12 +835,14 @@ function TodoList() {
         ))}
       </ToastContainer>
       <h1 className="mb-4 text-center">To-do list</h1>
-      <Tabs key={session.user.id} defaultActiveKey="regular" id="todo-list-tabs" mountOnEnter>
+      <Tabs key={session.user.id} defaultActiveKey={initialList} id="todo-list-tabs" mountOnEnter>
         <Tab eventKey="regular" title="Ongoing tasks">
-          <TodoListForUser userId={session.user.id} listType="regular" onSuccess={notifySuccess} />
+          <TodoListForUser userId={session.user.id} listType="regular" targetTask={initialList === 'regular' ? targetTask : null}
+            targetSubtask={initialList === 'regular' ? targetSubtask : null} onSuccess={notifySuccess} />
         </Tab>
         <Tab eventKey="daily" title="Daily tasks">
-          <TodoListForUser userId={session.user.id} listType="daily" onSuccess={notifySuccess} />
+          <TodoListForUser userId={session.user.id} listType="daily" targetTask={initialList === 'daily' ? targetTask : null}
+            targetSubtask={initialList === 'daily' ? targetSubtask : null} onSuccess={notifySuccess} />
         </Tab>
       </Tabs>
     </div>

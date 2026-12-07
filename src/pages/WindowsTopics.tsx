@@ -12,6 +12,7 @@ import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
 import Toast from 'react-bootstrap/Toast'
 import ToastContainer from 'react-bootstrap/ToastContainer'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
@@ -259,8 +260,8 @@ async function loadWorkspaceCounts() {
   }
 }
 
-function WindowsTopicsForUser({ userId }: { userId: string }) {
-  const [activeSection, setActiveSection] = useState<NoteSection>('topics')
+function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId: string; initialSection: NoteSection; initialTopic: string | null }) {
+  const [activeSection, setActiveSection] = useState<NoteSection>(initialSection)
   const [bufferStatus, setBufferStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsStatus, setListsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsDirty, setListsDirty] = useState(false)
@@ -287,7 +288,7 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
   }, [])
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(initialTopic)
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [tagFilter, setTagFilter] = useState('')
@@ -818,5 +819,9 @@ function WindowsTopicsForUser({ userId }: { userId: string }) {
 
 export default function WindowsTopics() {
   const { session } = useAuth()
-  return session ? <WindowsTopicsForUser key={session.user.id} userId={session.user.id} /> : null
+  const [params] = useSearchParams()
+  const section = noteSections.find(({ id }) => id === params.get('section'))?.id ?? 'topics'
+  const topic = params.get('topic')
+  return session ? <WindowsTopicsForUser key={`${session.user.id}:${section}:${topic}`} userId={session.user.id}
+    initialSection={section} initialTopic={topic} /> : null
 }

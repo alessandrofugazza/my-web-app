@@ -16,6 +16,7 @@ import ExtensionData from './pages/ExtensionData'
 import TodoList from './pages/TodoList'
 import WindowsTopics from './pages/WindowsTopics'
 import Life from './pages/Life'
+import SiteSearch from './pages/SiteSearch'
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
         <Container>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/search" element={<ProtectedRoute><SiteSearch /></ProtectedRoute>} />
             <Route
               path="/bg-music"
               element={

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
@@ -7,6 +7,7 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
+import { useSearchParams } from 'react-router-dom'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
 import CommentText, { CommentBlock } from '../components/CommentText'
@@ -155,6 +156,9 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
   onBufferChange: () => void
   onCountsChange: () => void
 }) {
+  const [params] = useSearchParams()
+  const targetEntry = params.get('entry')
+  const navigated = useRef(false)
   const [entries, setEntries] = useState<Entry[]>([])
   const [drafts, setDrafts] = useState<Record<Section, string>>(emptyDrafts)
   const [editing, setEditing] = useState<Entry | null>(null)
@@ -219,6 +223,16 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
     void load()
     return () => { active = false }
   }, [userId, topicId])
+
+  useEffect(() => {
+    if (loading || loadFailed || !targetEntry || navigated.current) return
+    const target = document.getElementById(`topic-entry-${targetEntry}`)
+    if (target) {
+      navigated.current = true
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, loadFailed, targetEntry])
 
   async function addEntry(event: FormEvent, section: Section) {
     event.preventDefault()
@@ -500,7 +514,7 @@ export default function WindowsTopicWorkspace({ userId, topicId, onDirtyChange, 
             ) : (
               <ListGroup>
                 {entries.filter((entry) => entry.section === section.id).map((entry) => (
-                  <ListGroup.Item key={entry.id}>
+                  <ListGroup.Item key={entry.id} id={`topic-entry-${entry.id}`} tabIndex={-1}>
                     {editing?.id === entry.id ? (
                       <Form onSubmit={(event) => {
                         event.preventDefault()

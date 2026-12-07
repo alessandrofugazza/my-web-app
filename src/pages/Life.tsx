@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Badge from 'react-bootstrap/Badge'
@@ -7,6 +7,7 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
@@ -70,9 +71,10 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId }: { userId: string }) {
+function LifeTodos({ userId, initialSection, targetAction }: { userId: string; initialSection: LifeTodoSection; targetAction: string | null }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
-  const [section, setSection] = useState<LifeTodoSection>('effort')
+  const [section, setSection] = useState<LifeTodoSection>(initialSection)
+  const navigated = useRef(false)
   const [drafts, setDrafts] = useState<Record<LifeTodoSection, LifeTodoFields>>({
     effort: emptyLifeTodoFields('effort'),
     menial: emptyLifeTodoFields('menial'),
@@ -115,6 +117,16 @@ function LifeTodos({ userId }: { userId: string }) {
     void load()
     return () => { active = false }
   }, [userId, version])
+
+  useEffect(() => {
+    if (loading || loadError || !targetAction || navigated.current) return
+    const target = document.getElementById(`life-action-${targetAction}`)
+    if (target) {
+      navigated.current = true
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, loadError, targetAction])
 
   async function save(event: FormEvent, fields: LifeTodoFields, todo?: LifeTodo) {
     event.preventDefault()
@@ -187,7 +199,7 @@ function LifeTodos({ userId }: { userId: string }) {
     return (
       <ListGroup>
         {items.map((todo) => (
-          <ListGroup.Item key={todo.id}>
+          <ListGroup.Item key={todo.id} id={`life-action-${todo.id}`} tabIndex={-1}>
             {editing?.id === todo.id ? (
               <Form onSubmit={(event) => void save(event, edit, todo)}>
                 <ActionFields id={`edit-life-${todo.id}`} fields={edit} disabled={saving} onChange={setEdit} />
@@ -295,5 +307,8 @@ function LifeTodos({ userId }: { userId: string }) {
 
 export default function Life() {
   const { session } = useAuth()
-  return session ? <LifeTodos key={session.user.id} userId={session.user.id} /> : null
+  const [params] = useSearchParams()
+  const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${params.get('action')}`} userId={session.user.id}
+    initialSection={initialSection} targetAction={params.get('action')} /> : null
 }

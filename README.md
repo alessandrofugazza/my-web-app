@@ -1,5 +1,16 @@
 # my-web-app
 
+## Search
+
+Use Search in the navigation bar to find text in saved and synced entries,
+including To-do tasks and subtasks, Life actions, Note Keeping, Books,
+Warehouse, and Extension Data. Matching is case-insensitive; built-in reference
+content is not searched. Results link directly to supported entries or to their
+containing page or section otherwise. Windows topic results use the last synced
+snapshot. A warning identifies any areas that could not be searched, so results
+may be incomplete. Search reads the available entries in batches and relies on
+the existing Supabase permissions and migrations for each area.
+
 ## Life
 
 Run `supabase/migrations/20261206160000_life_todos.sql` followed by

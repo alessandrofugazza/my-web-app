@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { searchRow, searchSources, searchWindowsTopic } from './searchIndex.ts'
+
+const source = (table) => searchSources.find((item) => item.table === table)
+
+test('matches case-insensitively in task notes and targets the correct list and task', () => {
+  const result = searchRow(source('todo_tasks'), { id: 't', title: 'Task', notes: 'A useful NOTE', list_type: 'daily' }, 'note')
+  assert.equal(result.title, 'Task')
+  assert.match(result.excerpt, /NOTE/)
+  assert.equal(result.href, '/todo?list=daily&task=t')
+  assert.equal(result.direct, true)
+  assert.equal(searchRow(source('todo_tasks'), { id: 't', title: 'Task', notes: 'abc' }, 'not there'), null)
+  assert.equal(searchRow(source('todo_tasks'), { id: 't', title: 'Task' }, '   '), null)
+})
+
+test('links topic entries, buffer notes and subtopics to their visible entries', () => {
+  const entry = searchRow(source('windows_topic_entries'), { id: 'e', topic_id: 'topic', section: 'less_relevant_sources', content: 'Example' }, 'example')
+  assert.equal(entry.href, '/note-keeping?topic=topic&entry=e')
+  assert.equal(entry.direct, true)
+  const buffer = searchRow(source('windows_topic_entries'), { id: 'b', section: 'buffer', content: 'Example' }, 'example')
+  assert.equal(buffer.href, '/note-keeping?section=buffer&entry=b')
+  const subtopic = searchRow(source('note_topic_subtopics'), { id: 's', topic_id: 'topic', title: 'Example' }, 'example')
+  assert.equal(subtopic.href, '/note-keeping?topic=topic&subtopic=s')
+  const origin = searchRow(source('windows_topic_entries'), { id: 'o', topic_id: 'topic', section: 'resource_origins', content: 'Example' }, 'example')
+  assert.equal(origin.direct, false)
+  assert.equal(origin.href, '/note-keeping?topic=topic')
+})
+
+test('searches Windows snapshot text values without matching structural keys', () => {
+  const topic = { id: 'windows topic', name: 'Topic', snapshot: { savedTabs: [{ title: 'Interesting page' }] }, details: null, activity: null }
+  const result = searchWindowsTopic(topic, 'interesting')
+  assert.equal(result.excerpt, 'Interesting page')
+  assert.equal(result.href, '/note-keeping?topic=windows+topic')
+  assert.equal(searchWindowsTopic(topic, 'savedTabs'), null)
+  assert.equal(searchWindowsTopic(topic, '  '), null)
+})
+
+test('targets the parent task for subtasks and escapes identifiers', () => {
+  const result = searchRow(source('todo_subtasks'), { id: 'sub', task_id: 'p & q', title: 'Find me', todo_tasks: { list_type: 'regular' } }, 'find')
+  assert.equal(result.href, '/todo?list=regular&task=p+%26+q&subtask=sub')
+})
+
+test('finds comments and nested extension URLs and distinguishes page navigation', () => {
+  const action = searchRow(source('life_todos'), { id: 'a', title: 'Action', section: 'no hurry', comment: 'Details' }, 'details')
+  assert.equal(action.href, '/life?section=no+hurry&action=a')
+  const note = searchRow(source('page_notes'), { id: 2, note: 'Text', pages: { url: 'https://example.test' } }, 'example')
+  assert.equal(note.direct, false)
+  assert.equal(note.href, '/extension-data')
+})

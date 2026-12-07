@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
@@ -6,6 +6,7 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
+import { useSearchParams } from 'react-router-dom'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
@@ -87,6 +88,9 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
   onSuccess: (message: string) => void
   onCountsChange: () => void
 }) {
+  const [params] = useSearchParams()
+  const targetSubtopic = params.get('subtopic')
+  const navigated = useRef(false)
   const [entries, setEntries] = useState<Subtopic[]>([])
   const [draft, setDraft] = useState<Fields>(emptyFields)
   const [editing, setEditing] = useState<Subtopic | null>(null)
@@ -126,6 +130,16 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
     void load()
     return () => { active = false }
   }, [userId, topicId])
+
+  useEffect(() => {
+    if (loading || loadError || !targetSubtopic || navigated.current) return
+    const target = document.getElementById(`topic-subtopic-${targetSubtopic}`)
+    if (target) {
+      navigated.current = true
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    }
+  }, [loading, loadError, targetSubtopic])
 
   async function save(event: FormEvent, fields: Fields, entry?: Subtopic) {
     event.preventDefault()
@@ -188,7 +202,7 @@ export default function TopicSubtopics({ userId, topicId, onDirtyChange, onBusyC
               {entries.length === 0 ? <p className="text-secondary mb-0">No subtopics yet.</p> : (
                 <ListGroup>
                   {entries.map((entry) => (
-                    <ListGroup.Item key={entry.id}>
+                    <ListGroup.Item key={entry.id} id={`topic-subtopic-${entry.id}`} tabIndex={-1}>
                       {editing?.id === entry.id ? (
                         <Form onSubmit={(event) => void save(event, edit, entry)}>
                           <SubtopicFields id={`edit-subtopic-${entry.id}`} fields={edit} disabled={saving} onChange={setEdit} />
