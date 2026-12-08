@@ -11,6 +11,11 @@ check out. The next entry is the one with the lowest priority rating (1 before
 5), with unrated entries last and older entries first on ties; on-hold entries
 are skipped. Completed sections show Done. Each row links to its section, and
 rows with a next entry open it directly where supported.
+Daily checkboxes are saved to the account for the local calendar day and reset
+the next day. They track the group only; they do not complete or delete its
+tasks or entries. Empty groups are automatically checked while empty.
+Run `supabase/migrations/20261208110000_daily_completions.sql` after the planner
+settings and cycles migration to enable the checkboxes.
 
 Run `supabase/migrations/20261208090000_weekly_completions.sql`, then
 `supabase/migrations/20261208100000_planner_settings_and_cycles.sql` in the Supabase

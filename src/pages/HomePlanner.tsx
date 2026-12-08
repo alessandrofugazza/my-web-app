@@ -20,12 +20,13 @@ export default function HomePlanner({ userId }: { userId: string }) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [shifting, setShifting] = useState(false)
   const [weeklyBusy, setWeeklyBusy] = useState(false)
+  const [dailyBusy, setDailyBusy] = useState(false)
   const loadKey = `${today}:${version}`
   const loading = loadedKey !== loadKey
 
   useEffect(() => {
     function refresh() {
-      if (shifting || weeklyBusy) return
+      if (shifting || weeklyBusy || dailyBusy) return
       setToday(localDate(new Date()))
       setVersion((current) => current + 1)
     }
@@ -35,7 +36,7 @@ export default function HomePlanner({ userId }: { userId: string }) {
       window.clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [shifting, weeklyBusy])
+  }, [shifting, weeklyBusy, dailyBusy])
 
   useEffect(() => {
     let active = true
@@ -94,11 +95,11 @@ export default function HomePlanner({ userId }: { userId: string }) {
           </p>}
           <div className="d-flex flex-wrap gap-2">
             <Button size="sm" variant="outline-primary"
-              disabled={loading || shifting || weeklyBusy || !state || !!loadError || state.skippedToday}
+              disabled={loading || shifting || weeklyBusy || dailyBusy || !state || !!loadError || state.skippedToday}
               onClick={() => void shiftDay()}>
               {shifting ? 'Shifting...' : state?.skippedToday ? 'Today is skipped' : 'Skip today and shift one day'}
             </Button>
-            <Button size="sm" variant="outline-secondary" disabled={loading || shifting || weeklyBusy}
+            <Button size="sm" variant="outline-secondary" disabled={loading || shifting || weeklyBusy || dailyBusy}
               onClick={() => setVersion((current) => current + 1)}>Refresh planner</Button>
           </div>
           {saveError && <Alert variant="danger" className="mt-3 mb-0">{saveError}</Alert>}
@@ -111,7 +112,8 @@ export default function HomePlanner({ userId }: { userId: string }) {
         </Card.Body>
       </Card>
       {!loading && !loadError && state && <>
-        <DailyChecklist key={`daily:${loadKey}`} userId={userId} order={state.settings.daily} skipped={state.skippedToday} />
+        <DailyChecklist key={`daily:${loadKey}`} userId={userId} today={today} cycleStart={state.cycle.start}
+          order={state.settings.daily} skipped={state.skippedToday} blocked={shifting} onBusyChange={setDailyBusy} />
         <WeeklyChecklist key={`weekly:${loadKey}`} userId={userId} today={today}
           cycleStart={state.cycle.start} cycleEnd={state.cycle.end} skipped={state.skippedToday}
           settings={state.settings} blocked={shifting} onBusyChange={setWeeklyBusy} />
