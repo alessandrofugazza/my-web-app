@@ -75,11 +75,11 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, targetReminder, initialView }: {
+function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, targetReminder, targetThink, initialView }: {
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
   targetDecision: string | null; targetIdea: string | null; targetThought: string | null
-  targetReminder: string | null
-  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out'
+  targetReminder: string | null; targetThink: string | null
+  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out' | 'think-through'
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -337,6 +337,14 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
           </svg>
           <span>Keep in mind</span>
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'think-through' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'think-through'} aria-controls="life-section-think-through" onClick={() => setView('think-through')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5h16v11H9l-5 4z M8.5 10.5h.01 M12 10.5h.01 M15.5 10.5h.01" />
+          </svg>
+          <span>Think through</span>
+        </Button>
         <Button type="button" className="note-section-button" variant={view === 'check-out' ? 'primary' : 'outline-secondary'}
           aria-pressed={view === 'check-out'} aria-controls="life-section-check-out" onClick={() => setView('check-out')}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
@@ -401,6 +409,9 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
       <div id="life-section-keep-in-mind" hidden={view !== 'keep-in-mind'}>
         <LifeEntries userId={userId} kind="reminder" targetEntry={targetReminder} />
       </div>
+      <div id="life-section-think-through" hidden={view !== 'think-through'}>
+        <LifeEntries userId={userId} kind="think" targetEntry={targetThink} />
+      </div>
       <div id="life-section-check-out" hidden={view !== 'check-out'}>
         <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
           onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
@@ -436,9 +447,9 @@ export default function Life() {
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
   const section = params.get('section')
-  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' ? section : 'todo'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}`}
+  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' || section === 'think-through' ? section : 'todo'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}:${params.get('think')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
     targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')}
-    targetThought={params.get('thought')} targetReminder={params.get('reminder')} /> : null
+    targetThought={params.get('thought')} targetReminder={params.get('reminder')} targetThink={params.get('think')} /> : null
 }

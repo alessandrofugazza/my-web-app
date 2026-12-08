@@ -78,18 +78,19 @@ function EntryFields({ id, fields, disabled, minimal, onChange }: {
 }
 
 export default function LifeEntries({ userId, targetEntry, kind }: {
-  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought' | 'reminder'
+  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought' | 'reminder' | 'think'
 }) {
   const table = kind === 'decision' ? 'life_decisions' : kind === 'idea' ? 'life_ideas'
-    : kind === 'thought' ? 'life_back_of_mind' : 'life_keep_in_mind'
+    : kind === 'thought' ? 'life_back_of_mind' : kind === 'think' ? 'life_think_through' : 'life_keep_in_mind'
   const plural = kind === 'decision' ? 'decisions' : kind === 'idea' ? 'ideas'
     : kind === 'thought' ? 'thoughts' : 'entries'
   const heading = kind === 'decision' ? 'Decisions' : kind === 'idea' ? 'Ideas'
-    : kind === 'thought' ? 'Back of my mind' : 'Keep in mind'
+    : kind === 'thought' ? 'Back of my mind' : kind === 'think' ? 'Think through' : 'Keep in mind'
   const label = kind === 'decision' ? 'Decision' : kind === 'idea' ? 'Idea'
     : kind === 'thought' ? 'Thought' : 'Entry'
   const article = kind === 'decision' ? 'a decision' : kind === 'idea' ? 'an idea'
     : kind === 'thought' ? 'a thought' : 'an entry'
+  const noun = kind === 'think' ? 'entry' : kind
   const minimal = kind === 'reminder'
   const columns = minimal ? 'id, title, comment, revision' : statusColumns
   const [entries, setEntries] = useState<Entry[]>([])
@@ -180,9 +181,9 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
         .select(columns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
       : await supabase.from(table).insert({ ...values, user_id: userId })
         .select(columns).single().overrideTypes<Entry, { merge: false }>()
-    if (result.error) setError(`Could not save ${kind}: ${result.error.message}`)
-    else if (!result.data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
-    else if (!isEntry(result.data, !minimal)) setError(`The server returned an invalid ${kind}. Reload the page before trying again.`)
+    if (result.error) setError(`Could not save ${noun}: ${result.error.message}`)
+    else if (!result.data) setError(`This ${noun} changed or was removed elsewhere. Reload the page before trying again.`)
+    else if (!isEntry(result.data, !minimal)) setError(`The server returned an invalid ${noun}. Reload the page before trying again.`)
     else {
       const saved = result.data
       setEntries((current) => entry ? current.map((item) => item.id === entry.id ? saved : item) : [saved, ...current])
@@ -201,8 +202,8 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
     const { data, error } = await supabase.from(table).update({ on_hold: !entry.on_hold })
       .eq('user_id', userId).eq('id', entry.id).eq('revision', entry.revision)
       .select(columns).maybeSingle().overrideTypes<Entry | null, { merge: false }>()
-    if (error) setError(`Could not update ${kind}: ${error.message}`)
-    else if (!data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
+    if (error) setError(`Could not update ${noun}: ${error.message}`)
+    else if (!data) setError(`This ${noun} changed or was removed elsewhere. Reload the page before trying again.`)
     else {
       setEntries((current) => current.map((item) => item.id === entry.id ? data : item))
       setSuccess(`${label} updated.`)
@@ -216,8 +217,8 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
     setError(null)
     const { data, error } = await supabase.from(table).delete()
       .eq('user_id', userId).eq('id', pendingDelete.id).eq('revision', pendingDelete.revision).select('id').maybeSingle()
-    if (error) setError(`Could not delete ${kind}: ${error.message}`)
-    else if (!data) setError(`This ${kind} changed or was removed elsewhere. Reload the page before trying again.`)
+    if (error) setError(`Could not delete ${noun}: ${error.message}`)
+    else if (!data) setError(`This ${noun} changed or was removed elsewhere. Reload the page before trying again.`)
     else {
       setEntries((current) => current.filter((entry) => entry.id !== pendingDelete.id))
       if (kind === 'idea') tags.setIdeaTags(pendingDelete.id, [])
@@ -247,7 +248,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
             {kind === 'idea' && <IdeaTagFields id="new-idea" tags={tags.tags} selected={draftTagIds}
               newName={draftTagName} disabled={busy || editing !== null} onChange={setDraftTagIds}
               onNameChange={setDraftTagName} onCreate={() => void createTag(false)} />}
-            <Button type="submit" className="mt-3" disabled={busy || editing !== null}>Add {kind}</Button>
+            <Button type="submit" className="mt-3" disabled={busy || editing !== null}>Add {noun}</Button>
           </Form>
           {entries.length === 0 ? <p className="text-secondary mb-0">No {plural} yet.</p> : <ListGroup>
             {entries.map((entry) => <ListGroup.Item key={entry.id} id={`life-${kind}-${entry.id}`} tabIndex={-1}>
@@ -275,7 +276,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
                     aria-label={`${entry.on_hold ? 'Remove hold' : 'Put on hold'}: ${entry.title}`}
                     onClick={() => void toggleHold(entry)}>{entry.on_hold ? 'Remove hold' : 'Put on hold'}</Button>}
                   <Button size="sm" variant="outline-primary" disabled={busy || editing !== null}
-                    aria-label={`Edit ${kind}: ${entry.title}`}
+                    aria-label={`Edit ${noun}: ${entry.title}`}
                     onClick={() => {
                       setEditing(entry); setEdit(fieldsFor(entry)); setError(null); setSuccess(null)
                       if (kind === 'idea') {
@@ -284,7 +285,7 @@ export default function LifeEntries({ userId, targetEntry, kind }: {
                       }
                     }}>Edit</Button>
                   <Button size="sm" variant="outline-danger" disabled={busy || editing !== null}
-                    aria-label={`Delete ${kind}: ${entry.title}`}
+                    aria-label={`Delete ${noun}: ${entry.title}`}
                     onClick={() => { setPendingDelete(entry); setError(null); setSuccess(null) }}>Delete</Button>
                 </div>
               </>}

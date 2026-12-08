@@ -66,6 +66,7 @@ export const siteMap: SiteMapNode[] = [
       { label: 'Ideas', href: '/life?section=ideas', children: [{ label: 'Idea tags' }] },
       { label: 'Back of my mind', href: '/life?section=back-of-my-mind' },
       { label: 'Keep in mind', href: '/life?section=keep-in-mind' },
+      { label: 'Think through', href: '/life?section=think-through' },
       { label: 'Things to check out', href: '/life?section=check-out' },
     ],
   },

@@ -30,6 +30,13 @@ test('validates and normalizes keep-in-mind entries', () => {
     { title: 'Note', comment: 'Context', priority: null, on_hold: false })
 })
 
+test('validates and normalizes think-through entries', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'think').error, /entry/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Question', priority: '6' }, 'think').error, /priority/)
+  assert.deepEqual(lifeEntryValues({ title: ' Question ', comment: ' Angle ', priority: '2', onHold: true }, 'think').values,
+    { title: 'Question', comment: 'Angle', priority: 2, on_hold: true })
+})
+
 test('validates and normalizes back-of-my-mind thoughts', () => {
   assert.match(lifeEntryValues(emptyLifeEntryFields, 'thought').error, /thought/)
   assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Thought', priority: '6' }, 'thought').error, /priority/)

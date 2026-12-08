@@ -98,6 +98,13 @@ test('finds a keep-in-mind entry and opens it directly', () => {
   assert.equal(result.excerpt, 'Important detail')
 })
 
+test('finds a think-through entry and opens it directly', () => {
+  const result = searchRow(source('life_think_through'), { id: 'q', title: 'Question', comment: 'Needs thought' }, 'needs')
+  assert.equal(result.href, '/life?section=think-through&think=q')
+  assert.equal(result.direct, true)
+  assert.equal(result.excerpt, 'Needs thought')
+})
+
 test('opens things to check out in the Life page', () => {
   const entry = searchRow(source('note_check_entries'), { id: 'c', title: 'A talk', comment: 'Watch soon' }, 'watch')
   assert.equal(entry.href, '/life?section=check-out')
