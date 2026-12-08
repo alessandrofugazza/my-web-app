@@ -27,7 +27,7 @@ and Protocols counts protocols plus their rules. Doing Try again and reviewing
 Try again are separate weekly groups.
 
 Settings contains three reorderable lists: Dailies, To do weekly, and Review
-weekly. Move groups up or down and save priorities to your account. Dailies
+weekly. Drag a group's handle or use the Up/Down buttons, then save priorities to your account. Dailies
 display in that order. All weekly actions take precedence over reviews; within
 each list, higher-ranked unfinished groups get earlier workdays. New projects
 are appended to the review list. These group priorities do not change the

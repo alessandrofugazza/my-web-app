@@ -32,6 +32,18 @@ export function orderItems<T extends PlannerItem>(items: readonly T[], order: re
     .sort((a, b) => a.rank - b.rank).map(({ item }) => item)
 }
 
+export function movePlannerItem<T extends PlannerItem>(items: T[], sourceKey: string, targetKey: string, after: boolean): T[] {
+  const sourceIndex = items.findIndex((item) => item.key === sourceKey)
+  const targetIndex = items.findIndex((item) => item.key === targetKey)
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return items
+  const insertionIndex = targetIndex + (after ? 1 : 0) - (sourceIndex < targetIndex ? 1 : 0)
+  if (sourceIndex === insertionIndex) return items
+  const next = [...items]
+  const [item] = next.splice(sourceIndex, 1)
+  next.splice(insertionIndex, 0, item)
+  return next
+}
+
 function isOrder(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((key) => typeof key === 'string' && key.length > 0 && key.length <= 100)
     && new Set(value).size === value.length

@@ -4,7 +4,19 @@ import { createClient } from '@supabase/supabase-js'
 import { loadAllRows } from './paginatedRows.ts'
 import { addDays, balanceWeek, localDate, prioritizeWeeklyTasks } from './weeklyPlan.ts'
 import { projectReviewTasks } from './weeklyReviewSources.ts'
-import { orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences.ts'
+import { movePlannerItem, orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences.ts'
+
+test('dragging planner groups inserts before or after a target without changing other groups', () => {
+  const items = ['a', 'b', 'c', 'd'].map((key) => ({ key, label: key }))
+  const keys = (rows) => rows.map(({ key }) => key)
+  assert.deepEqual(keys(movePlannerItem(items, 'a', 'c', true)), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(keys(movePlannerItem(items, 'd', 'b', false)), ['a', 'd', 'b', 'c'])
+  assert.deepEqual(keys(movePlannerItem(items, 'a', 'd', true)), ['b', 'c', 'd', 'a'])
+  assert.deepEqual(keys(movePlannerItem(items, 'd', 'a', false)), ['d', 'a', 'b', 'c'])
+  assert.strictEqual(movePlannerItem(items, 'a', 'b', false), items)
+  assert.strictEqual(movePlannerItem(items, 'a', 'a', true), items)
+  assert.deepEqual(keys(items), ['a', 'b', 'c', 'd'])
+})
 
 function tasksFor(counts) {
   return counts.map((count, index) => ({ key: `task-${index}`, label: `Review ${index}`, category: 'review', count, links: [] }))

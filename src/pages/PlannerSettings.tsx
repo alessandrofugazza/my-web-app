@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
@@ -8,7 +8,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { dailyGroups } from './dailyPlan'
 import { loadAllRows } from './paginatedRows'
-import { orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences'
+import { movePlannerItem, orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences'
 import type { PlannerItem, PlannerOrders } from './plannerPreferences'
 import { localDate } from './weeklyPlan'
 import { onHoldReview, projectReviewTasks, weeklyActionGroups, weeklyReviewGroups } from './weeklyReviewSources'
@@ -39,6 +39,8 @@ function SettingsForUser({ userId }: { userId: string }) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const dragged = useRef<{ section: keyof SettingsLists; key: string } | null>(null)
+  const [dropHint, setDropHint] = useState<{ section: keyof SettingsLists; key: string; after: boolean } | null>(null)
   const loading = version !== loadedVersion
   const dirty = lists !== null && JSON.stringify(listOrders(lists)) !== savedOrder
 
@@ -107,6 +109,15 @@ function SettingsForUser({ userId }: { userId: string }) {
     setSaved(false)
   }
 
+  function drop(section: keyof SettingsLists, sourceKey: string, targetKey: string, after: boolean) {
+    setLists((current) => {
+      if (!current) return current
+      const next = movePlannerItem(current[section], sourceKey, targetKey, after)
+      return next === current[section] ? current : { ...current, [section]: next }
+    })
+    setSaved(false)
+  }
+
   async function save() {
     if (!lists) return
     setSaving(true)
@@ -133,7 +144,7 @@ function SettingsForUser({ userId }: { userId: string }) {
     <div className="mx-auto" style={{ maxWidth: '48rem' }}>
       <h1 className="h3">Settings</h1>
       <p className="text-secondary">
-        Move groups up or down. The top is most important. Dailies follow this order;
+        Drag the handle or use the Up/Down buttons to reorder groups within each list. The top is most important. Dailies follow this order;
         weekly actions are scheduled before reviews, with each list's top unfinished groups on earlier days.
         Groups remain together and their entry counts balance the daily workload.
       </p>
@@ -160,8 +171,44 @@ function SettingsForUser({ userId }: { userId: string }) {
           <Card.Header><h2 className="h5 mb-0">{label}</h2></Card.Header>
           <ListGroup variant="flush">
             {lists[key].map((item, index) => (
-              <ListGroup.Item key={item.key} className="d-flex justify-content-between align-items-center gap-2">
-                <span className="text-break" style={{ minWidth: 0 }}>{index + 1}. {item.label}</span>
+              <ListGroup.Item key={item.key}
+                className={`d-flex justify-content-between align-items-center gap-2 ${
+                  dropHint?.section === key && dropHint.key === item.key ? (dropHint.after ? 'todo-drop-after' : 'todo-drop-before') : ''
+                }`}
+                onDragOver={(event) => {
+                  if (saving || dragged.current?.section !== key || dragged.current.key === item.key) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  const after = event.clientY >= bounds.top + bounds.height / 2
+                  setDropHint((current) => current?.section === key && current.key === item.key && current.after === after
+                    ? current : { section: key, key: item.key, after })
+                }}
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropHint(null)
+                }}
+                onDrop={(event) => {
+                  const source = dragged.current
+                  if (saving || !source || source.section !== key || source.key === item.key) return
+                  event.preventDefault()
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  drop(key, source.key, item.key, event.clientY >= bounds.top + bounds.height / 2)
+                  dragged.current = null
+                  setDropHint(null)
+                }}>
+                <div className="d-flex align-items-center gap-2" style={{ minWidth: 0 }}>
+                  <Button type="button" size="sm" variant="outline-secondary" className="todo-drag-handle flex-shrink-0"
+                    draggable={!saving} disabled={saving} aria-label={`Drag to reorder: ${item.label}`} title="Drag to reorder"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', item.key)
+                      dragged.current = { section: key, key: item.key }
+                    }}
+                    onDragEnd={() => { dragged.current = null; setDropHint(null) }}>
+                    <span aria-hidden="true">⋮⋮</span>
+                  </Button>
+                  <span className="text-break" style={{ minWidth: 0 }}>{index + 1}. {item.label}</span>
+                </div>
                 <div className="d-flex flex-shrink-0 gap-1">
                   <Button size="sm" variant="outline-secondary" disabled={saving || index === 0}
                     aria-label={`Move ${item.label} up`} onClick={() => move(key, index, -1)}>Up</Button>
