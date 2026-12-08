@@ -3,20 +3,20 @@ import test from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { loadAllRows } from './paginatedRows.ts'
 import { addDays, balanceWeek, localDate, prioritizeWeeklyTasks } from './weeklyPlan.ts'
-import { projectReviewTasks } from './weeklyReviewSources.ts'
+import { projectReviewTasks, weeklyReviewGroups } from './weeklyReviewSources.ts'
 import { movePlannerItem, orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences.ts'
 import { plannerCorrespondences } from './plannerCorrespondence.ts'
 
 test('settings identify corresponding daily, weekly action, and review groups', () => {
   const matches = plannerCorrespondences()
-  for (const key of ['daily-todo-priorities', 'daily-todo-effort', 'daily-todo-menial', 'daily-todo-no hurry',
+  for (const key of ['daily-tasks', 'daily-todo-priorities', 'daily-todo-effort', 'daily-todo-menial', 'daily-todo-no hurry',
     'daily-training', 'daily-decisions', 'daily-ideas', 'daily-think', 'daily-explore', 'daily-proposals',
     'daily-projects', 'daily-check-out']) {
     assert.deepEqual(matches.daily.get(key), ['Also weekly review'], key)
   }
-  for (const key of ['daily-ongoing', 'daily-tasks']) assert.equal(matches.daily.has(key), false)
+  assert.equal(matches.daily.has('daily-ongoing'), false)
   for (const key of ['do-follow-up', 'do-try-again']) assert.deepEqual(matches.actions.get(key), ['Also weekly review'])
-  for (const key of ['review-todo-priorities', 'review-todo-effort', 'review-todo-menial', 'review-todo-no hurry',
+  for (const key of ['review-daily-tasks', 'review-todo-priorities', 'review-todo-effort', 'review-todo-menial', 'review-todo-no hurry',
     'review-training', 'review-decision', 'review-idea', 'review-think', 'review-explore', 'review-proposal',
     'review-project', 'review-check-out']) {
     assert.deepEqual(matches.reviews.get(key), ['Also daily'], key)
@@ -24,6 +24,12 @@ test('settings identify corresponding daily, weekly action, and review groups', 
   for (const key of ['review-follow', 'review-retry']) assert.deepEqual(matches.reviews.get(key), ['Also weekly to-do'])
   for (const key of ['review-on-hold', 'review-lists', 'review-protocols', 'review-todo-unsorted',
     'review-note-project-example']) assert.equal(matches.reviews.has(key), false)
+})
+
+test('daily tasks weekly review links to the daily list and includes every task status', () => {
+  const review = weeklyReviewGroups.find(({ key }) => key === 'review-daily-tasks')
+  assert.equal(review.href, '/todo?list=daily')
+  assert.deepEqual(review.sources, [{ table: 'todo_tasks', filters: { list_type: 'daily' } }])
 })
 
 test('dragging planner groups inserts before or after a target without changing other groups', () => {

@@ -55,6 +55,10 @@ export const weeklyActionGroups: ReviewGroup[] = [
 export const onHoldReview = { key: 'review-on-hold', label: 'Review all on-hold entries' }
 
 export const weeklyReviewGroups: ReviewGroup[] = [
+  {
+    key: 'review-daily-tasks', label: 'Review Daily tasks', href: '/todo?list=daily',
+    sources: [{ table: 'todo_tasks', filters: { list_type: 'daily' } }],
+  },
   ...lifeReviews,
   {
     key: 'review-lists', label: 'Review all Lists', href: '/note-keeping?section=lists',

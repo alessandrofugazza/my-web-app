@@ -17,7 +17,7 @@ Run `supabase/migrations/20261208090000_weekly_completions.sql`, then
 SQL editor to enable the Home planner and its settings. The second migration
 preserves existing weekly completions and converts their weeks into cycles.
 Weeklies schedules doing all non-held Try again and Follow up entries,
-reviewing all on-hold entries across Life and Note
+reviewing all Daily tasks (including completed tasks), reviewing all on-hold entries across Life and Note
 Keeping (topics and subtopics), reviewing every Life subsection (including each
 To do section), reviewing the entire Lists section, and reviewing each Note
 Keeping project separately. A project review counts the project itself plus all
