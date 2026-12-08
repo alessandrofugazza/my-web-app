@@ -1,5 +1,11 @@
 # my-web-app
 
+## Navigation
+
+Organization contains To-do, Notebook, Life, and Warehouse; Extra contains
+Background Music, Books, Recovery, and Extension Data. The gear opens Settings.
+Notebook keeps its existing `/note-keeping` address and links.
+
 ## Home
 
 When signed in, the Home page shows a Dailies checklist that references other
@@ -22,10 +28,10 @@ Run `supabase/migrations/20261208090000_weekly_completions.sql`, then
 SQL editor to enable the Home planner and its settings. The second migration
 preserves existing weekly completions and converts their weeks into cycles.
 Weeklies schedules doing all non-held Try again and Follow up entries,
-reviewing all Daily tasks (including completed tasks), reviewing all on-hold entries across Life and Note
-Keeping (topics and subtopics), reviewing every Life subsection (including each
-To do section), reviewing the entire Lists section, and reviewing each Note
-Keeping project separately. A project review counts the project itself plus all
+reviewing all Daily tasks (including completed tasks), reviewing all on-hold entries across Life and Notebook
+(topics and subtopics), reviewing every Life subsection (including each
+To do section), reviewing the entire Lists section, and reviewing each Notebook
+project separately. A project review counts the project itself plus all
 entries across its subsections, so projects with no entries are still included.
 Reviews include held and completed entries; Lists counts lists plus their items,
 and Protocols counts protocols plus their rules. Doing Try again and reviewing
@@ -65,8 +71,8 @@ link to each affected area.
 
 ## Search
 
-Use Search in the navigation bar to find text in saved and synced entries,
-including To-do tasks and subtasks, Life actions, decisions, ideas and back-of-my-mind entries, Note Keeping, Books,
+Use the search field in the navigation bar to find text in saved and synced entries,
+including To-do tasks and subtasks, Life actions, decisions, ideas and back-of-my-mind entries, Notebook, Books,
 Warehouse, and Extension Data. Matching is case-insensitive; built-in reference
 content is not searched. Results link directly to supported entries or to their
 containing page or section otherwise. Windows topic results use the last synced
@@ -129,7 +135,7 @@ Proposals and Training each hold separate entries with a title, optional
 comment and priority (1 to 5), and an on-hold toggle.
 Practical projects holds separate entries with the same fields and controls as
 Proposals and Training.
-The **Things to check out** section (moved from Note Keeping) is separate from
+The **Things to check out** section (moved from Notebook) is separate from
 topics. Run `supabase/migrations/20261207020000_check_out_optional_category.sql`
 and `supabase/migrations/20261207030000_check_out_on_hold.sql` to make its
 category optional and add the on-hold toggle. Add entries with a title and
@@ -137,9 +143,9 @@ optional category, priority (1–5), details, HTTP(S) link, and an on-hold
 toggle. Create, rename, and delete its own
 categories; assigned categories cannot be deleted. Entries remain until
 deleted. These entries are separate from each topic's things-to-check-out list
-in Note Keeping.
+in Notebook.
 
-## Note Keeping
+## Notebook
 
 Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261205150000_note_keeping_buffer.sql` and
@@ -160,12 +166,12 @@ Run `supabase/migrations/20261205140000_windows_topic_workspace.sql` and then
 `supabase/migrations/20261206060000_resource_up_next.sql` and
 `supabase/migrations/20261206070000_remove_buffer_sorting.sql` and
 `supabase/migrations/20261206180000_topic_resource_sources.sql` once in
-the Supabase SQL editor. Create website-only topics on the Note Keeping page;
+the Supabase SQL editor. Create website-only topics on the Notebook page;
 they have the same workspace as Windows topics, but
 do not appear in the Windows app. To see Windows topics, sign in with the same account used by the Windows app
 and sync the Windows app first. Topics found in the last synced Windows snapshot
 are marked with a computer icon; this does not guarantee they still exist in
-the app if the snapshot is stale. Note Keeping displays the cloud snapshot,
+the app if the snapshot is stale. Notebook displays the cloud snapshot,
 including topic notes, details, browser data, and activity, read-only. Refresh
 to pick up later Windows syncs. The Windows app's existing snapshot tables and
 permissions are required.
@@ -214,7 +220,7 @@ retained when the hold is turned off.
 Each topic also has its own things-to-check-out list with a title and optional
 comment and HTTP(S) link. These entries are separate from the Life page's
 Things to check out section and are deleted with the topic.
-Use the icon grid to switch between Note Keeping sections; Topics is shown first.
+Use the icon grid to switch between Notebook sections; Topics is shown first.
 Drafts and filters are retained when switching sections, and the grid indicates
 unsaved changes, load errors, and notes in the buffer.
 The notes buffer tile is outlined when it contains notes.

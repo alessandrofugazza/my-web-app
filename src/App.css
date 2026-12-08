@@ -1,3 +1,50 @@
+.app-navbar {
+  background-color: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.app-navbar-search {
+  display: flex;
+  align-items: center;
+  width: min(100%, 24rem);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.6rem;
+  background: var(--bs-tertiary-bg);
+}
+
+.app-navbar-search:focus-within {
+  border-color: var(--bs-primary);
+}
+
+.app-navbar-search .btn {
+  color: var(--bs-secondary-color);
+  padding: 0.4rem 0.6rem 0.4rem 0.8rem;
+}
+
+.app-navbar-search .form-control {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+}
+
+.app-navbar-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+@media (min-width: 992px) {
+  .app-navbar .navbar-collapse {
+    display: grid !important;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 24rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+}
+
 .video-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }

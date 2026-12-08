@@ -37,17 +37,17 @@ export const searchSources: SearchSource[] = [
   { table: 'life_training', area: 'Life', kind: 'Training', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_practical_projects', area: 'Life', kind: 'Practical project', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
-  { table: 'windows_topic_notepads', area: 'Note Keeping', kind: 'Topic notepad', path: '/note-keeping', columns: ['topic_id', 'content'], text: ['content'], title: 'content' },
-  { table: 'note_topic_subtopics', area: 'Note Keeping', kind: 'Subtopic', path: '/note-keeping', columns: ['id', 'topic_id', 'title', 'comment', 'hold_comment'], text: ['title', 'comment', 'hold_comment'], title: 'title' },
-  { table: 'note_topic_classifications', area: 'Note Keeping', kind: 'Topic hold reason', path: '/note-keeping', columns: ['topic_id', 'hold_comment'], text: ['hold_comment'], title: 'hold_comment' },
-  { table: 'note_topic_categories', area: 'Note Keeping', kind: 'Topic category', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'note_topic_tags', area: 'Note Keeping', kind: 'Topic tag', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'note_lists', area: 'Note Keeping', kind: 'List', path: '/note-keeping', columns: ['id', 'title', 'description'], text: ['title', 'description'], title: 'title' },
-  { table: 'note_list_items', area: 'Note Keeping', kind: 'List item', path: '/note-keeping', columns: ['id', 'list_id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
-  { table: 'note_projects', area: 'Note Keeping', kind: 'Project', path: '/note-keeping', columns: ['id', 'title', 'description'], text: ['title', 'description'], title: 'title' },
-  { table: 'note_project_entries', area: 'Note Keeping', kind: 'Project entry', path: '/note-keeping', columns: ['id', 'project_id', 'section', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'website_note_topics', area: 'Notebook', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
+  { table: 'windows_topic_entries', area: 'Notebook', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
+  { table: 'windows_topic_notepads', area: 'Notebook', kind: 'Topic notepad', path: '/note-keeping', columns: ['topic_id', 'content'], text: ['content'], title: 'content' },
+  { table: 'note_topic_subtopics', area: 'Notebook', kind: 'Subtopic', path: '/note-keeping', columns: ['id', 'topic_id', 'title', 'comment', 'hold_comment'], text: ['title', 'comment', 'hold_comment'], title: 'title' },
+  { table: 'note_topic_classifications', area: 'Notebook', kind: 'Topic hold reason', path: '/note-keeping', columns: ['topic_id', 'hold_comment'], text: ['hold_comment'], title: 'hold_comment' },
+  { table: 'note_topic_categories', area: 'Notebook', kind: 'Topic category', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
+  { table: 'note_topic_tags', area: 'Notebook', kind: 'Topic tag', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
+  { table: 'note_lists', area: 'Notebook', kind: 'List', path: '/note-keeping', columns: ['id', 'title', 'description'], text: ['title', 'description'], title: 'title' },
+  { table: 'note_list_items', area: 'Notebook', kind: 'List item', path: '/note-keeping', columns: ['id', 'list_id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'note_projects', area: 'Notebook', kind: 'Project', path: '/note-keeping', columns: ['id', 'title', 'description'], text: ['title', 'description'], title: 'title' },
+  { table: 'note_project_entries', area: 'Notebook', kind: 'Project entry', path: '/note-keeping', columns: ['id', 'project_id', 'section', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'note_protocols', area: 'Life', kind: 'Protocol', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'note_protocol_rules', area: 'Life', kind: 'Protocol rule', path: '/life', columns: ['id', 'protocol_id', 'rule'], text: ['rule'], title: 'rule' },
   { table: 'note_check_entries', area: 'Life', kind: 'Thing to check out', path: '/life', columns: ['id', 'title', 'comment', 'link'], text: ['title', 'comment', 'link'], title: 'title' },
@@ -109,7 +109,7 @@ export function searchWindowsTopic(topic: WindowsTopic, query: string): SearchRe
     .find((value) => value.toLocaleLowerCase().includes(needle))
   if (!match) return null
   return {
-    key: `windows:${topic.id}`, area: 'Note Keeping', kind: 'Windows topic data', title: topic.name,
+    key: `windows:${topic.id}`, area: 'Notebook', kind: 'Windows topic data', title: topic.name,
     excerpt: excerptFor(match, needle), href: `/note-keeping?${new URLSearchParams({ topic: topic.id })}`, direct: false,
   }
 }

@@ -16,16 +16,6 @@ export const siteMap: SiteMapNode[] = [
     children: [{ label: 'Currently playing' }, { label: 'Tracks' }],
   },
   {
-    label: 'Progress', href: '/progress',
-    children: [
-      { label: 'Book progress' },
-      { label: "Today's progress" },
-      { label: 'Comparison vs yesterday' },
-      { label: 'Estimated time to finish' },
-      { label: 'Edit reading details' },
-    ],
-  },
-  {
     label: 'To-do', href: '/todo',
     children: [
       {
@@ -47,7 +37,7 @@ export const siteMap: SiteMapNode[] = [
     ],
   },
   {
-    label: 'Note Keeping', href: '/note-keeping',
+    label: 'Notebook', href: '/note-keeping',
     children: [
       {
         label: 'Topics', href: '/note-keeping?section=topics',

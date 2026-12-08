@@ -4,7 +4,7 @@ import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
 import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { searchRow, searchSources, searchWindowsTopic } from './searchIndex'
@@ -49,7 +49,8 @@ async function searchWindowsSnapshot(query: string, signal: AbortSignal): Promis
 
 export default function SiteSearch() {
   const { session } = useAuth()
-  const [query, setQuery] = useState('')
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
   const [completed, setCompleted] = useState<{
     term: string; userId: string; revision: number; results: SearchResult[]; errors: string[]
   } | null>(null)
@@ -80,7 +81,7 @@ export default function SiteSearch() {
           if (result.status === 'fulfilled') found.push(...result.value)
           else {
             const label = index < searchSources.length
-              ? `${searchSources[index].area} — ${searchSources[index].kind}` : 'Note Keeping — Windows topic data'
+              ? `${searchSources[index].area} — ${searchSources[index].kind}` : 'Notebook — Windows topic data'
             const detail = result.reason instanceof Error ? result.reason.message : String(result.reason)
             failures.push(`${label}: ${detail}`)
           }
@@ -102,7 +103,10 @@ export default function SiteSearch() {
           <Form.Control value={query} onChange={(event) => {
             const value = event.target.value
             if (value.trim() !== term) { setCompleted(null); setShown(50) }
-            setQuery(value)
+            const next = new URLSearchParams(params)
+            if (value) next.set('q', value)
+            else next.delete('q')
+            setParams(next, { replace: true })
           }} />
         </Form.Group>
       </Form>

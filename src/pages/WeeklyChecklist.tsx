@@ -166,7 +166,7 @@ export default function WeeklyChecklist({ userId, today, cycleStart, cycleEnd, s
       <Card.Body>
         <p className="text-secondary">
           Do all active Try again and Follow up entries, review Daily tasks, review all on-hold entries, review every Life subsection,
-          review all Lists, and review each Note Keeping project each week. Each group stays together on one day.
+          review all Lists, and review each Notebook project each week. Each group stays together on one day.
         </p>
         <p className="small text-secondary">
           Weekly actions come before reviews. Your settings order puts important unfinished groups on earlier days;

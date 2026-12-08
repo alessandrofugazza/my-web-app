@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { searchRow, searchSources, searchWindowsTopic } from './searchIndex.ts'
+import { siteMap } from './siteMapData.ts'
 
 const source = (table) => searchSources.find((item) => item.table === table)
+
+test('site map uses the Notebook name and excludes the removed Progress page', () => {
+  assert.equal(siteMap.find((item) => item.href === '/note-keeping')?.label, 'Notebook')
+  assert.equal(siteMap.some((item) => item.href === '/progress'), false)
+})
 
 test('matches case-insensitively in task notes and targets the correct list and task', () => {
   const result = searchRow(source('todo_tasks'), { id: 't', title: 'Task', notes: 'A useful NOTE', list_type: 'daily' }, 'note')
@@ -16,6 +22,7 @@ test('matches case-insensitively in task notes and targets the correct list and 
 
 test('links topic entries, buffer notes and subtopics to their visible entries', () => {
   const entry = searchRow(source('windows_topic_entries'), { id: 'e', topic_id: 'topic', section: 'less_relevant_sources', content: 'Example' }, 'example')
+  assert.equal(entry.area, 'Notebook')
   assert.equal(entry.href, '/note-keeping?topic=topic&entry=e')
   assert.equal(entry.direct, true)
   const buffer = searchRow(source('windows_topic_entries'), { id: 'b', section: 'buffer', content: 'Example' }, 'example')
@@ -39,6 +46,7 @@ test('finds buffer notes by their optional comment', () => {
 test('searches Windows snapshot text values without matching structural keys', () => {
   const topic = { id: 'windows topic', name: 'Topic', snapshot: { savedTabs: [{ title: 'Interesting page' }] }, details: null, activity: null }
   const result = searchWindowsTopic(topic, 'interesting')
+  assert.equal(result.area, 'Notebook')
   assert.equal(result.excerpt, 'Interesting page')
   assert.equal(result.href, '/note-keeping?topic=windows+topic')
   assert.equal(searchWindowsTopic(topic, 'savedTabs'), null)

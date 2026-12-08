@@ -396,7 +396,7 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic, initialPro
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
       const destination = new URL(link.href)
       if (destination.origin === window.location.origin && destination.pathname !== window.location.pathname
-        && !window.confirm('Discard unsaved Note Keeping changes?')) {
+        && !window.confirm('Discard unsaved Notebook changes?')) {
         event.preventDefault()
       }
     }
@@ -530,8 +530,8 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic, initialPro
           </Toast>
         ))}
       </ToastContainer>
-      <h1 className="mb-4">Note Keeping</h1>
-      <nav className="note-section-grid mb-4" aria-label="Note Keeping sections">
+      <h1 className="mb-4">Notebook</h1>
+      <nav className="note-section-grid mb-4" aria-label="Notebook sections">
         {noteSections.map(({ id, label, icon }) => (
           <Button key={id} type="button" className={`note-section-button${id === 'buffer' && bufferHasNotes ? ' note-section-has-notes' : ''}`}
             variant={activeSection === id ? 'primary' : 'outline-secondary'}

@@ -89,11 +89,11 @@ export const onHoldSources: { label: string; href: string; source: ReviewSource 
       source: { ...source, filters: { ...source.filters, on_hold: true } },
     }))),
   {
-    label: 'Note Keeping: Topics', href: '/note-keeping?section=topics',
+    label: 'Notebook: Topics', href: '/note-keeping?section=topics',
     source: { table: 'note_topic_classifications', filters: { on_hold: true } },
   },
   {
-    label: 'Note Keeping: Subtopics', href: '/note-keeping?section=topics',
+    label: 'Notebook: Subtopics', href: '/note-keeping?section=topics',
     source: { table: 'note_topic_subtopics', filters: { on_hold: true } },
   },
 ]
