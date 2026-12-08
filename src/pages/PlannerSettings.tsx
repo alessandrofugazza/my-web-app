@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Alert from 'react-bootstrap/Alert'
+import Badge from 'react-bootstrap/Badge'
 import Button from 'react-bootstrap/Button'
 import Card from 'react-bootstrap/Card'
 import ListGroup from 'react-bootstrap/ListGroup'
@@ -8,6 +9,7 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import { dailyGroups } from './dailyPlan'
 import { loadAllRows } from './paginatedRows'
+import { plannerCorrespondences } from './plannerCorrespondence'
 import { movePlannerItem, orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences'
 import type { PlannerItem, PlannerOrders } from './plannerPreferences'
 import { localDate } from './weeklyPlan'
@@ -20,6 +22,8 @@ const sections: { key: keyof PlannerOrders; label: string }[] = [
   { key: 'actions', label: 'To do weekly' },
   { key: 'reviews', label: 'Review weekly' },
 ]
+
+const correspondences = plannerCorrespondences()
 
 function listOrders(lists: SettingsLists): PlannerOrders {
   return {
@@ -150,7 +154,7 @@ function SettingsForUser({ userId }: { userId: string }) {
       </p>
       <p className="small text-secondary">
         These priorities are saved to your account. Newly added projects appear at the end of Review weekly.
-        They do not change the priority ratings of individual entries.
+        They do not change the priority ratings of individual entries. Tags show corresponding groups in the other lists.
       </p>
       <div className="d-flex gap-2 mb-3">
         <Button onClick={() => void save()} disabled={loading || saving || !!loadError || !dirty}>
@@ -207,7 +211,10 @@ function SettingsForUser({ userId }: { userId: string }) {
                     onDragEnd={() => { dragged.current = null; setDropHint(null) }}>
                     <span aria-hidden="true">⋮⋮</span>
                   </Button>
-                  <span className="text-break" style={{ minWidth: 0 }}>{index + 1}. {item.label}</span>
+                  <div className="d-flex flex-wrap align-items-center gap-2" style={{ minWidth: 0 }}>
+                    <span className="text-break">{index + 1}. {item.label}</span>
+                    {correspondences[key].get(item.key)?.map((tag) => <Badge key={tag} bg="secondary">{tag}</Badge>)}
+                  </div>
                 </div>
                 <div className="d-flex flex-shrink-0 gap-1">
                   <Button size="sm" variant="outline-secondary" disabled={saving || index === 0}

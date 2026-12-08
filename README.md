@@ -30,7 +30,8 @@ Settings contains three reorderable lists: Dailies, To do weekly, and Review
 weekly. Drag a group's handle or use the Up/Down buttons, then save priorities to your account. Dailies
 display in that order. All weekly actions take precedence over reviews; within
 each list, higher-ranked unfinished groups get earlier workdays. New projects
-are appended to the review list. These group priorities do not change the
+are appended to the review list. Tags in Settings identify groups with a
+corresponding daily, weekly action, or weekly review. These group priorities do not change the
 priority ratings used to pick individual daily entries.
 
 The planner balances contiguous priority-ordered groups by entry count. A group
