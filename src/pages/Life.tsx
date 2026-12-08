@@ -15,6 +15,7 @@ import CommentInput from '../components/CommentInput'
 import { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
+import type { LifeEntryKind } from './lifeEntryFields'
 import LifeEntries from './LifeEntries'
 import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
@@ -75,11 +76,23 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, targetReminder, targetThink, targetExplore, initialView }: {
+const lifeEntrySections: { view: string; kind: LifeEntryKind; param: string; label: string; icon: string }[] = [
+  { view: 'decisions', kind: 'decision', param: 'decision', label: 'Decisions', icon: 'M12 20v-8 M12 12 5 5 M12 12l7-7 M5 9V5h4 M15 5h4v4' },
+  { view: 'ideas', kind: 'idea', param: 'idea', label: 'Ideas', icon: 'M9 18h6 M10 21h4 M9 15c-1-2-3-3-3-6a6 6 0 0 1 12 0c0 3-2 4-3 6z' },
+  { view: 'back-of-my-mind', kind: 'thought', param: 'thought', label: 'Back of my mind', icon: 'M4 5h16v11H9l-5 4z M8 10h8 M8 13h5' },
+  { view: 'keep-in-mind', kind: 'reminder', param: 'reminder', label: 'Keep in mind', icon: 'M12 3a7 7 0 0 1 7 7c0 2-1 3.5-2 5l-1 2h-8l-1-2c-1-1.5-2-3-2-5a7 7 0 0 1 7-7z M10 21h4 M12 8v4 M12 14h.01' },
+  { view: 'think-through', kind: 'think', param: 'think', label: 'Think through', icon: 'M4 5h16v11H9l-5 4z M8.5 10.5h.01 M12 10.5h.01 M15.5 10.5h.01' },
+  { view: 'explore', kind: 'explore', param: 'explore', label: 'Explore', icon: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z M15.5 8.5l-2 5-5 2 2-5z' },
+  { view: 'follow-up', kind: 'follow', param: 'follow', label: 'Follow up', icon: 'M9 17l-5-5 5-5 M4 12h11a5 5 0 0 1 0 10h-3' },
+  { view: 'try-again', kind: 'retry', param: 'retry', label: 'Try again', icon: 'M20 12a8 8 0 1 1-2.3-5.7 M20 4v7h-7' },
+  { view: 'proposals', kind: 'proposal', param: 'proposal', label: 'Proposals', icon: 'M9 3h6v4H9z M5 5h14v16H5z M9 12h6 M9 16h4' },
+  { view: 'training', kind: 'training', param: 'training', label: 'Training', icon: 'M6 7v10 M18 7v10 M3 9v6 M21 9v6 M6 12h12' },
+]
+
+function LifeTodos({ userId, initialSection, targetAction, entryTargets, initialView }: {
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
-  targetDecision: string | null; targetIdea: string | null; targetThought: string | null
-  targetReminder: string | null; targetThink: string | null; targetExplore: string | null
-  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out' | 'think-through' | 'explore'
+  entryTargets: Record<string, string | null>
+  initialView: string
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -305,54 +318,16 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
           {!loading && !loadError && remaining.length > 0 && <span className="small">{remaining.length} remaining</span>}
           {loadError && <span className="small">Load error</span>}
         </Button>
-        <Button type="button" className="note-section-button" variant={view === 'decisions' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'decisions'} aria-controls="life-section-decisions" onClick={() => setView('decisions')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 20v-8 M12 12 5 5 M12 12l7-7 M5 9V5h4 M15 5h4v4" />
-          </svg>
-          <span>Decisions</span>
-        </Button>
-        <Button type="button" className="note-section-button" variant={view === 'ideas' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'ideas'} aria-controls="life-section-ideas" onClick={() => setView('ideas')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 18h6 M10 21h4 M9 15c-1-2-3-3-3-6a6 6 0 0 1 12 0c0 3-2 4-3 6z" />
-          </svg>
-          <span>Ideas</span>
-        </Button>
-        <Button type="button" className="note-section-button" variant={view === 'back-of-my-mind' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'back-of-my-mind'} aria-controls="life-section-back-of-my-mind" onClick={() => setView('back-of-my-mind')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 5h16v11H9l-5 4z M8 10h8 M8 13h5" />
-          </svg>
-          <span>Back of my mind</span>
-        </Button>
-        <Button type="button" className="note-section-button" variant={view === 'keep-in-mind' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'keep-in-mind'} aria-controls="life-section-keep-in-mind" onClick={() => setView('keep-in-mind')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 3a7 7 0 0 1 7 7c0 2-1 3.5-2 5l-1 2h-8l-1-2c-1-1.5-2-3-2-5a7 7 0 0 1 7-7z M10 21h4 M12 8v4 M12 14h.01" />
-          </svg>
-          <span>Keep in mind</span>
-        </Button>
-        <Button type="button" className="note-section-button" variant={view === 'think-through' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'think-through'} aria-controls="life-section-think-through" onClick={() => setView('think-through')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 5h16v11H9l-5 4z M8.5 10.5h.01 M12 10.5h.01 M15.5 10.5h.01" />
-          </svg>
-          <span>Think through</span>
-        </Button>
-        <Button type="button" className="note-section-button" variant={view === 'explore' ? 'primary' : 'outline-secondary'}
-          aria-pressed={view === 'explore'} aria-controls="life-section-explore" onClick={() => setView('explore')}>
-          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z M15.5 8.5l-2 5-5 2 2-5z" />
-          </svg>
-          <span>Explore</span>
-        </Button>
+        {lifeEntrySections.map(({ view: id, label, icon }) => (
+          <Button key={id} type="button" className="note-section-button" variant={view === id ? 'primary' : 'outline-secondary'}
+            aria-pressed={view === id} aria-controls={`life-section-${id}`} onClick={() => setView(id)}>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={icon} />
+            </svg>
+            <span>{label}</span>
+          </Button>
+        ))}
         <Button type="button" className="note-section-button" variant={view === 'check-out' ? 'primary' : 'outline-secondary'}
           aria-pressed={view === 'check-out'} aria-controls="life-section-check-out" onClick={() => setView('check-out')}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
@@ -405,24 +380,11 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
         </Card.Body>
       </Card>
       </div>
-      <div id="life-section-decisions" hidden={view !== 'decisions'}>
-        <LifeEntries userId={userId} kind="decision" targetEntry={targetDecision} />
-      </div>
-      <div id="life-section-ideas" hidden={view !== 'ideas'}>
-        <LifeEntries userId={userId} kind="idea" targetEntry={targetIdea} />
-      </div>
-      <div id="life-section-back-of-my-mind" hidden={view !== 'back-of-my-mind'}>
-        <LifeEntries userId={userId} kind="thought" targetEntry={targetThought} />
-      </div>
-      <div id="life-section-keep-in-mind" hidden={view !== 'keep-in-mind'}>
-        <LifeEntries userId={userId} kind="reminder" targetEntry={targetReminder} />
-      </div>
-      <div id="life-section-think-through" hidden={view !== 'think-through'}>
-        <LifeEntries userId={userId} kind="think" targetEntry={targetThink} />
-      </div>
-      <div id="life-section-explore" hidden={view !== 'explore'}>
-        <LifeEntries userId={userId} kind="explore" targetEntry={targetExplore} />
-      </div>
+      {lifeEntrySections.map(({ view: id, kind }) => (
+        <div key={id} id={`life-section-${id}`} hidden={view !== id}>
+          <LifeEntries userId={userId} kind={kind} targetEntry={entryTargets[kind] ?? null} />
+        </div>
+      ))}
       <div id="life-section-check-out" hidden={view !== 'check-out'}>
         <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
           onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
@@ -458,10 +420,10 @@ export default function Life() {
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
   const section = params.get('section')
-  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' || section === 'think-through' || section === 'explore' ? section : 'todo'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}:${params.get('think')}:${params.get('explore')}`}
+  const initialView = section === 'check-out' || lifeEntrySections.some(({ view }) => view === section) ? section ?? 'todo' : 'todo'
+  const entryTargets = Object.fromEntries(lifeEntrySections.map(({ kind, param }) => [kind, params.get(param)]))
+  return session ? <LifeTodos
+    key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${lifeEntrySections.map(({ param }) => params.get(param)).join(':')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
-    targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')}
-    targetThought={params.get('thought')} targetReminder={params.get('reminder')} targetThink={params.get('think')}
-    targetExplore={params.get('explore')} /> : null
+    targetAction={params.get('action')} entryTargets={entryTargets} /> : null
 }

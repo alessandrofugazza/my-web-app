@@ -31,6 +31,10 @@ export const searchSources: SearchSource[] = [
   { table: 'life_keep_in_mind', area: 'Life', kind: 'Keep in mind', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_think_through', area: 'Life', kind: 'Think through', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_explore', area: 'Life', kind: 'Explore', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_follow_up', area: 'Life', kind: 'Follow up', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_try_again', area: 'Life', kind: 'Try again', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_proposals', area: 'Life', kind: 'Proposal', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_training', area: 'Life', kind: 'Training', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
@@ -59,6 +63,19 @@ export const searchSources: SearchSource[] = [
   { table: 'page_notes', area: 'Extension Data', kind: 'Page note', path: '/extension-data', columns: ['id', 'note', 'pages!inner(url,user_id)'], text: ['note', 'pages.url'], title: 'note', ownership: 'page' },
   { table: 'reading_locations', area: 'Extension Data', kind: 'Reading location', path: '/extension-data', columns: ['id', 'url', 'quote', 'prefix', 'suffix'], text: ['url', 'quote', 'prefix', 'suffix'], title: 'url' },
 ]
+
+const lifeEntryRoutes: Record<string, { section: string; param: string }> = {
+  life_decisions: { section: 'decisions', param: 'decision' },
+  life_ideas: { section: 'ideas', param: 'idea' },
+  life_back_of_mind: { section: 'back-of-my-mind', param: 'thought' },
+  life_keep_in_mind: { section: 'keep-in-mind', param: 'reminder' },
+  life_think_through: { section: 'think-through', param: 'think' },
+  life_explore: { section: 'explore', param: 'explore' },
+  life_follow_up: { section: 'follow-up', param: 'follow' },
+  life_try_again: { section: 'try-again', param: 'retry' },
+  life_proposals: { section: 'proposals', param: 'proposal' },
+  life_training: { section: 'training', param: 'training' },
+}
 
 function textAt(row: Record<string, unknown>, path: string): string {
   let value: unknown = row
@@ -117,25 +134,10 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
     params.set('section', row.section)
     params.set('action', id)
     direct = true
-  } else if (source.table === 'life_decisions' || source.table === 'life_ideas') {
-    params.set('section', source.table === 'life_decisions' ? 'decisions' : 'ideas')
-    params.set(source.table === 'life_decisions' ? 'decision' : 'idea', id)
-    direct = true
-  } else if (source.table === 'life_back_of_mind') {
-    params.set('section', 'back-of-my-mind')
-    params.set('thought', id)
-    direct = true
-  } else if (source.table === 'life_keep_in_mind') {
-    params.set('section', 'keep-in-mind')
-    params.set('reminder', id)
-    direct = true
-  } else if (source.table === 'life_think_through') {
-    params.set('section', 'think-through')
-    params.set('think', id)
-    direct = true
-  } else if (source.table === 'life_explore') {
-    params.set('section', 'explore')
-    params.set('explore', id)
+  } else if (source.table in lifeEntryRoutes) {
+    const route = lifeEntryRoutes[source.table]
+    params.set('section', route.section)
+    params.set(route.param, id)
     direct = true
   } else if (source.table === 'life_idea_tags') {
     params.set('section', 'ideas')

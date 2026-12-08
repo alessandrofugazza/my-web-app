@@ -26,8 +26,28 @@ test('validates and normalizes idea fields', () => {
 test('validates and normalizes keep-in-mind entries', () => {
   assert.match(lifeEntryValues(emptyLifeEntryFields, 'reminder').error, /entry/)
   assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Note', comment: 'x'.repeat(2001) }, 'reminder').error, /2000/)
-  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: ' Note ', comment: ' Context ' }, 'reminder').values,
-    { title: 'Note', comment: 'Context', priority: null, on_hold: false })
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: ' Note ', comment: ' Context ', onHold: true }, 'reminder').values,
+    { title: 'Note', comment: 'Context', priority: null, on_hold: true })
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Note' }, 'reminder').values,
+    { title: 'Note', comment: null, priority: null, on_hold: false })
+})
+
+test('validates and normalizes follow-up and try-again entries', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'follow').error, /entry/)
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: ' Call back ', onHold: true }, 'follow').values,
+    { title: 'Call back', comment: null, priority: null, on_hold: true })
+  assert.deepEqual(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Retry recipe', comment: ' Notes ' }, 'retry').values,
+    { title: 'Retry recipe', comment: 'Notes', priority: null, on_hold: false })
+})
+
+test('validates and normalizes proposals and training entries', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'proposal').error, /proposal/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Plan', priority: '6' }, 'proposal').error, /priority/)
+  assert.deepEqual(lifeEntryValues({ title: ' Plan ', comment: ' Pitch ', priority: '4', onHold: true }, 'proposal').values,
+    { title: 'Plan', comment: 'Pitch', priority: 4, on_hold: true })
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'training').error, /entry/)
+  assert.deepEqual(lifeEntryValues({ title: ' Squats ', comment: '', priority: '2', onHold: false }, 'training').values,
+    { title: 'Squats', comment: null, priority: 2, on_hold: false })
 })
 
 test('validates and normalizes think-through entries', () => {

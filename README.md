@@ -30,7 +30,12 @@ Run `supabase/migrations/20261206160000_life_todos.sql` followed by
 `supabase/migrations/20261207000000_life_back_of_mind.sql` and
 `supabase/migrations/20261207010000_life_keep_in_mind.sql` and
 `supabase/migrations/20261208010000_life_think_through.sql` and
-`supabase/migrations/20261208020000_life_explore.sql` in the Supabase SQL
+`supabase/migrations/20261208020000_life_explore.sql` and
+`supabase/migrations/20261208030000_life_follow_up.sql` and
+`supabase/migrations/20261208040000_life_try_again.sql` and
+`supabase/migrations/20261208050000_life_proposals.sql` and
+`supabase/migrations/20261208060000_life_training.sql` and
+`supabase/migrations/20261208070000_life_keep_in_mind_on_hold.sql` in the Supabase SQL
 editor before using Life. The section grid starts with To do; these actions are
 private to the signed-in account and separate from the existing To-do page.
 Within To do, Effort, Menial, No hurry, and Priorities each have their own section. Add an
@@ -48,12 +53,16 @@ are saved immediately even if the idea is not saved. Use Manage idea tags to
 rename or delete tags. Remove a tag from all ideas before deleting it.
 Back of my mind holds separate entries with a title, optional comment and
 priority (1 to 5), and an on-hold toggle; add, edit, or delete them.
-Keep in mind holds separate entries with just a title and an optional comment;
-add, edit, or delete them.
+Keep in mind holds separate entries with a title, an optional comment, and an
+on-hold toggle; add, edit, or delete them.
 Think through holds separate entries for things to reason about, with a title,
 optional comment and priority (1 to 5), and an on-hold toggle.
 Explore holds separate entries for things to explore, with the same fields and
 controls as Think through; the two are stored separately.
+Follow up and Try again each hold separate entries with a title, an optional
+comment, and an on-hold toggle.
+Proposals and Training each hold separate entries with a title, optional
+comment and priority (1 to 5), and an on-hold toggle.
 The **Things to check out** section (moved from Note Keeping) is separate from
 topics. Run `supabase/migrations/20261207020000_check_out_optional_category.sql`
 and `supabase/migrations/20261207030000_check_out_on_hold.sql` to make its

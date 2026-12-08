@@ -112,6 +112,15 @@ test('finds an explore entry and opens it directly', () => {
   assert.equal(result.excerpt, 'Worth exploring')
 })
 
+test('opens follow-up, try-again, proposal and training entries directly', () => {
+  assert.equal(searchRow(source('life_follow_up'), { id: 'f', title: 'Call back' }, 'call').href, '/life?section=follow-up&follow=f')
+  assert.equal(searchRow(source('life_try_again'), { id: 'r', title: 'Recipe' }, 'recipe').href, '/life?section=try-again&retry=r')
+  assert.equal(searchRow(source('life_proposals'), { id: 'p', title: 'Plan' }, 'plan').href, '/life?section=proposals&proposal=p')
+  const training = searchRow(source('life_training'), { id: 't', title: 'Squats', comment: 'Form drills' }, 'drills')
+  assert.equal(training.href, '/life?section=training&training=t')
+  assert.equal(training.direct, true)
+})
+
 test('opens things to check out in the Life page', () => {
   const entry = searchRow(source('note_check_entries'), { id: 'c', title: 'A talk', comment: 'Watch soon' }, 'watch')
   assert.equal(entry.href, '/life?section=check-out')
