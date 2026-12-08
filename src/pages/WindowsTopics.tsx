@@ -256,7 +256,9 @@ async function loadWorkspaceCounts() {
   }
 }
 
-function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId: string; initialSection: NoteSection; initialTopic: string | null }) {
+function WindowsTopicsForUser({ userId, initialSection, initialTopic, initialProject }: {
+  userId: string; initialSection: NoteSection; initialTopic: string | null; initialProject: string | null
+}) {
   const [activeSection, setActiveSection] = useState<NoteSection>(initialSection)
   const [bufferStatus, setBufferStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [listsStatus, setListsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
@@ -564,7 +566,7 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
         onSuccess={notifySuccess} onStatusChange={handleListsStatus} />
       </div>
       <div id="note-section-projects" hidden={activeSection !== 'projects'}>
-      <NoteProjects userId={userId} onDirtyChange={setProjectsDirty} onBusyChange={setProjectsBusy}
+      <NoteProjects userId={userId} initialProjectId={initialProject} onDirtyChange={setProjectsDirty} onBusyChange={setProjectsBusy}
         onSuccess={notifySuccess} onStatusChange={handleProjectsStatus} />
       </div>
       <div id="note-section-topics" hidden={activeSection !== 'topics'}>
@@ -793,6 +795,7 @@ export default function WindowsTopics() {
   const [params] = useSearchParams()
   const section = noteSections.find(({ id }) => id === params.get('section'))?.id ?? 'topics'
   const topic = params.get('topic')
-  return session ? <WindowsTopicsForUser key={`${session.user.id}:${section}:${topic}`} userId={session.user.id}
-    initialSection={section} initialTopic={topic} /> : null
+  const project = section === 'projects' ? params.get('project') : null
+  return session ? <WindowsTopicsForUser key={`${session.user.id}:${section}:${topic}:${project}`} userId={session.user.id}
+    initialSection={section} initialTopic={topic} initialProject={project} /> : null
 }

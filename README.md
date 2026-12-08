@@ -12,6 +12,29 @@ check out. The next entry is the one with the lowest priority rating (1 before
 are skipped. Completed sections show Done. Each row links to its section, and
 rows with a next entry open it directly where supported.
 
+Run `supabase/migrations/20261208090000_weekly_completions.sql` in the Supabase
+SQL editor to enable the Home page's Weeklies planner. It schedules doing all
+non-held Try again entries, reviewing all on-hold entries across Life and Note
+Keeping (topics and subtopics), reviewing every Life subsection (including each
+To do section), reviewing the entire Lists section, and reviewing each Note
+Keeping project separately. A project review counts the project itself plus all
+entries across its subsections, so projects with no entries are still included.
+Reviews include held and completed entries; Lists counts lists plus their items,
+and Protocols counts protocols plus their rules. Doing Try again and reviewing
+Try again are separate weekly groups.
+
+The planner places larger groups first onto the least-loaded remaining day,
+using entry counts as the workload estimate. A group is never split, so an
+unusually large subsection can make one day heavier. It rebalances unfinished
+groups across today through Sunday when opened, when the browser regains focus,
+at local midnight, or with Refresh plan. Empty groups need no work. Check off a
+group only once the entire group is finished; completion is saved to your
+account, remains done despite count changes, and resets each local Monday.
+The entry count recorded when a group is finished counts toward that day's load,
+so finishing a review does not simply refill today with more weekly work.
+Unfinished work is rescheduled within the week; a new week starts a fresh plan.
+On-hold review rows link to each affected area.
+
 ## Search
 
 Use Search in the navigation bar to find text in saved and synced entries,

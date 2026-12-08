@@ -5,6 +5,7 @@ import Form from 'react-bootstrap/Form'
 import { supabase } from '../supabase'
 import { useAuth } from '../AuthContext'
 import DailyChecklist from './DailyChecklist'
+import WeeklyChecklist from './WeeklyChecklist'
 
 function Home() {
   const { session } = useAuth()
@@ -45,6 +46,7 @@ function Home() {
           </Card.Body>
         </Card>
         <DailyChecklist userId={session.user.id} />
+        <WeeklyChecklist key={session.user.id} userId={session.user.id} />
       </>
     )
   }

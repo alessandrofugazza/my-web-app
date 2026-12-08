@@ -10,6 +10,7 @@ import CommentInput from '../components/CommentInput'
 import CommentText, { CommentBlock } from '../components/CommentText'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
+import { loadAllRows } from './paginatedRows'
 
 const projectSections = [
   { id: 'ideas', label: 'Ideas' },
@@ -42,21 +43,6 @@ interface ProjectEntry {
 const projectColumns = 'id, title, description, created_at'
 const entryColumns = 'id, project_id, section, title, comment, priority, created_at'
 
-async function loadProjectRows<T>(table: 'note_projects' | 'note_project_entries', columns: string, userId: string) {
-  const rows: T[] = []
-  while (true) {
-    const { data, error, count } = await supabase.from(table)
-      .select(columns, { count: 'exact' }).eq('user_id', userId)
-      .order('created_at', { ascending: true }).order('id', { ascending: true })
-      .range(rows.length, rows.length + 999).overrideTypes<T[], { merge: false }>()
-    if (error || count === null || (data.length === 0 && rows.length < count)) {
-      return { rows: null, error: error?.message ?? 'Could not retrieve all project data.' }
-    }
-    rows.push(...data)
-    if (rows.length >= count) return { rows, error: null }
-  }
-}
-
 function PrioritySlider({ id, value, disabled, onChange }: {
   id: string
   value: string
@@ -85,8 +71,9 @@ function PrioritySlider({ id, value, disabled, onChange }: {
   )
 }
 
-export default function NoteProjects({ userId, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
+export default function NoteProjects({ userId, initialProjectId, onDirtyChange, onBusyChange, onSuccess, onStatusChange }: {
   userId: string
+  initialProjectId: string | null
   onDirtyChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
   onSuccess: (message: string) => void
@@ -94,7 +81,7 @@ export default function NoteProjects({ userId, onDirtyChange, onBusyChange, onSu
 }) {
   const [projects, setProjects] = useState<NoteProject[]>([])
   const [entries, setEntries] = useState<ProjectEntry[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjectId)
   const [activeSections, setActiveSections] = useState<Record<string, ProjectSection>>({})
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -132,8 +119,8 @@ export default function NoteProjects({ userId, onDirtyChange, onBusyChange, onSu
     let active = true
     async function load() {
       const [projectResult, entryResult] = await Promise.all([
-        loadProjectRows<NoteProject>('note_projects', projectColumns, userId),
-        loadProjectRows<ProjectEntry>('note_project_entries', entryColumns, userId),
+        loadAllRows<NoteProject>(supabase, 'note_projects', projectColumns, { user_id: userId }, ['created_at', 'id']),
+        loadAllRows<ProjectEntry>(supabase, 'note_project_entries', entryColumns, { user_id: userId }, ['created_at', 'id']),
       ])
       if (!active) return
       if (projectResult.rows === null || entryResult.rows === null) {
@@ -287,6 +274,9 @@ export default function NoteProjects({ userId, onDirtyChange, onBusyChange, onSu
       {!loading && !loadError && (
         <Card.Body>
           {error && !pendingDelete && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
+          {initialProjectId && !projects.some(({ id }) => id === initialProjectId) && (
+            <Alert variant="warning">The linked project was not found. It may have been deleted.</Alert>
+          )}
           <Form onSubmit={(event) => void addProject(event)} className="mb-4">
             <Form.Group controlId="new-note-project-title" className="mb-2">
               <Form.Label>New project</Form.Label>
