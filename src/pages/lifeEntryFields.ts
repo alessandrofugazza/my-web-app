@@ -18,6 +18,7 @@ export const lifeEntryKinds = {
   retry: { table: 'life_try_again', plural: 'entries', heading: 'Try again', label: 'Entry', noun: 'entry', hasPriority: false },
   proposal: { table: 'life_proposals', plural: 'proposals', heading: 'Proposals', label: 'Proposal', noun: 'proposal', hasPriority: true },
   training: { table: 'life_training', plural: 'entries', heading: 'Training', label: 'Entry', noun: 'entry', hasPriority: true },
+  project: { table: 'life_practical_projects', plural: 'entries', heading: 'Practical projects', label: 'Entry', noun: 'entry', hasPriority: true },
 } as const
 export type LifeEntryKind = keyof typeof lifeEntryKinds
 

@@ -50,6 +50,13 @@ test('validates and normalizes proposals and training entries', () => {
     { title: 'Squats', comment: null, priority: 2, on_hold: false })
 })
 
+test('validates and normalizes practical project entries', () => {
+  assert.match(lifeEntryValues(emptyLifeEntryFields, 'project').error, /entry/)
+  assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Shelf', priority: '6' }, 'project').error, /priority/)
+  assert.deepEqual(lifeEntryValues({ title: ' Shelf ', comment: ' Garage wall ', priority: '3', onHold: true }, 'project').values,
+    { title: 'Shelf', comment: 'Garage wall', priority: 3, on_hold: true })
+})
+
 test('validates and normalizes think-through entries', () => {
   assert.match(lifeEntryValues(emptyLifeEntryFields, 'think').error, /entry/)
   assert.match(lifeEntryValues({ ...emptyLifeEntryFields, title: 'Question', priority: '6' }, 'think').error, /priority/)

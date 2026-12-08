@@ -87,6 +87,7 @@ const lifeEntrySections: { view: string; kind: LifeEntryKind; param: string; lab
   { view: 'try-again', kind: 'retry', param: 'retry', label: 'Try again', icon: 'M20 12a8 8 0 1 1-2.3-5.7 M20 4v7h-7' },
   { view: 'proposals', kind: 'proposal', param: 'proposal', label: 'Proposals', icon: 'M9 3h6v4H9z M5 5h14v16H5z M9 12h6 M9 16h4' },
   { view: 'training', kind: 'training', param: 'training', label: 'Training', icon: 'M6 7v10 M18 7v10 M3 9v6 M21 9v6 M6 12h12' },
+  { view: 'practical-projects', kind: 'project', param: 'project', label: 'Practical projects', icon: 'M3 8h18v12H3z M9 8V5h6v3 M3 13h18' },
 ]
 
 function LifeTodos({ userId, initialSection, targetAction, entryTargets, initialView }: {

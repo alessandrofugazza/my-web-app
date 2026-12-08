@@ -72,6 +72,7 @@ export const siteMap: SiteMapNode[] = [
       { label: 'Try again', href: '/life?section=try-again' },
       { label: 'Proposals', href: '/life?section=proposals' },
       { label: 'Training', href: '/life?section=training' },
+      { label: 'Practical projects', href: '/life?section=practical-projects' },
       { label: 'Things to check out', href: '/life?section=check-out' },
     ],
   },

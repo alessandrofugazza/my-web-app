@@ -35,6 +35,7 @@ export const searchSources: SearchSource[] = [
   { table: 'life_try_again', area: 'Life', kind: 'Try again', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_proposals', area: 'Life', kind: 'Proposal', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_training', area: 'Life', kind: 'Training', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
+  { table: 'life_practical_projects', area: 'Life', kind: 'Practical project', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'website_note_topics', area: 'Note Keeping', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'windows_topic_entries', area: 'Note Keeping', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
@@ -75,6 +76,7 @@ const lifeEntryRoutes: Record<string, { section: string; param: string }> = {
   life_try_again: { section: 'try-again', param: 'retry' },
   life_proposals: { section: 'proposals', param: 'proposal' },
   life_training: { section: 'training', param: 'training' },
+  life_practical_projects: { section: 'practical-projects', param: 'project' },
 }
 
 function textAt(row: Record<string, unknown>, path: string): string {

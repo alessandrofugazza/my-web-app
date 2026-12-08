@@ -119,6 +119,9 @@ test('opens follow-up, try-again, proposal and training entries directly', () =>
   const training = searchRow(source('life_training'), { id: 't', title: 'Squats', comment: 'Form drills' }, 'drills')
   assert.equal(training.href, '/life?section=training&training=t')
   assert.equal(training.direct, true)
+  const project = searchRow(source('life_practical_projects'), { id: 'w', title: 'Shelf' }, 'shelf')
+  assert.equal(project.href, '/life?section=practical-projects&project=w')
+  assert.equal(project.direct, true)
 })
 
 test('opens things to check out in the Life page', () => {
