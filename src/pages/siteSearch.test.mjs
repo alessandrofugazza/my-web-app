@@ -124,6 +124,14 @@ test('opens follow-up, try-again, proposal and training entries directly', () =>
   assert.equal(project.direct, true)
 })
 
+test('opens protocols and protocol rules in the Life page', () => {
+  const protocol = searchRow(source('note_protocols'), { id: 'p', title: 'Morning routine' }, 'morning')
+  assert.equal(protocol.href, '/life?section=protocols')
+  assert.equal(protocol.area, 'Life')
+  const rule = searchRow(source('note_protocol_rules'), { id: 'r', protocol_id: 'p', rule: 'No phone' }, 'phone')
+  assert.equal(rule.href, '/life?section=protocols')
+})
+
 test('opens things to check out in the Life page', () => {
   const entry = searchRow(source('note_check_entries'), { id: 'c', title: 'A talk', comment: 'Watch soon' }, 'watch')
   assert.equal(entry.href, '/life?section=check-out')

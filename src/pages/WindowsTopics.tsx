@@ -17,7 +17,6 @@ import { useAuth } from '../AuthContext'
 import { supabase } from '../supabase'
 import NoteBuffer from './NoteBuffer'
 import NoteLists from './NoteLists'
-import NoteProtocols from './NoteProtocols'
 import NoteProjects from './NoteProjects'
 import TopicClassification from './TopicClassification'
 import TopicCountIcons, { TopicSectionNavigation } from './TopicCountIcons'
@@ -41,7 +40,6 @@ const noteSections = [
   { id: 'buffer', label: 'Notes buffer', icon: 'M4 4h16v16H4z M4 14h5l2 2h2l2-2h5' },
   { id: 'lists', label: 'Lists', icon: 'M4 5h16M4 12h16M4 19h16 M2 5h.01M2 12h.01M2 19h.01' },
   { id: 'projects', label: 'Projects', icon: 'M3 7h7l2 2h9v11H3z M3 7V4h7l2 2' },
-  { id: 'protocols', label: 'Protocols', icon: 'M6 3h12v18H6z M9 7h6M9 11h6M9 15h6' },
 ] as const
 
 type NoteSection = typeof noteSections[number]['id']
@@ -267,9 +265,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
   const [projectsStatus, setProjectsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
   const [projectsDirty, setProjectsDirty] = useState(false)
   const [projectsBusy, setProjectsBusy] = useState(false)
-  const [protocolsStatus, setProtocolsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
-  const [protocolsDirty, setProtocolsDirty] = useState(false)
-  const [protocolsBusy, setProtocolsBusy] = useState(false)
   const handleBufferStatus = useCallback((count: number | null, hasError: boolean) => {
     setBufferStatus({ count, hasError })
   }, [])
@@ -278,9 +273,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
   }, [])
   const handleProjectsStatus = useCallback((count: number | null, hasError: boolean) => {
     setProjectsStatus({ count, hasError })
-  }, [])
-  const handleProtocolsStatus = useCallback((count: number | null, hasError: boolean) => {
-    setProtocolsStatus({ count, hasError })
   }, [])
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [appState, setAppState] = useState<unknown>(null)
@@ -501,21 +493,18 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
     buffer: bufferDirty,
     lists: listsDirty,
     projects: projectsDirty,
-    protocols: protocolsDirty,
   }
   const sectionError: Record<NoteSection, boolean> = {
     topics: !!labels.loadError || (!loading && !!(error || websiteError || classificationsError || (!countsLoading && countsResult?.error))),
     buffer: bufferStatus.hasError,
     lists: listsStatus.hasError,
     projects: projectsStatus.hasError,
-    protocols: protocolsStatus.hasError,
   }
   const bufferHasNotes = bufferStatus.count !== null && bufferStatus.count > 0
   const hasLists = listsStatus.count !== null && listsStatus.count > 0
   const hasProjects = projectsStatus.count !== null && projectsStatus.count > 0
-  const hasProtocols = protocolsStatus.count !== null && protocolsStatus.count > 0
   const saving = topicSaving || busy || bufferBusy || classificationBusy || nameBusy || subtopicsBusy
-    || labels.saving || newTopicLabelCreating || listsBusy || projectsBusy || protocolsBusy
+    || labels.saving || newTopicLabelCreating || listsBusy || projectsBusy
 
   return (
     <div className="my-4">
@@ -560,9 +549,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
             {id === 'projects' && hasProjects && (
               <span className="small">{projectsStatus.count} {projectsStatus.count === 1 ? 'project' : 'projects'}</span>
             )}
-            {id === 'protocols' && hasProtocols && (
-              <span className="small">{protocolsStatus.count} {protocolsStatus.count === 1 ? 'protocol' : 'protocols'}</span>
-            )}
             {sectionDirty[id] && <span className="small">Unsaved changes</span>}
             {sectionError[id] && <span className="small">Load error</span>}
           </Button>
@@ -580,10 +566,6 @@ function WindowsTopicsForUser({ userId, initialSection, initialTopic }: { userId
       <div id="note-section-projects" hidden={activeSection !== 'projects'}>
       <NoteProjects userId={userId} onDirtyChange={setProjectsDirty} onBusyChange={setProjectsBusy}
         onSuccess={notifySuccess} onStatusChange={handleProjectsStatus} />
-      </div>
-      <div id="note-section-protocols" hidden={activeSection !== 'protocols'}>
-      <NoteProtocols userId={userId} onDirtyChange={setProtocolsDirty} onBusyChange={setProtocolsBusy}
-        onSuccess={notifySuccess} onStatusChange={handleProtocolsStatus} />
       </div>
       <div id="note-section-topics" hidden={activeSection !== 'topics'}>
       <section aria-labelledby="topics-heading">

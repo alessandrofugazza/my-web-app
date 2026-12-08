@@ -46,7 +46,6 @@ export const siteMap: SiteMapNode[] = [
           { label: 'Questions' },
         ],
       },
-      { label: 'Protocols', href: '/note-keeping?section=protocols' },
     ],
   },
   {
@@ -73,6 +72,7 @@ export const siteMap: SiteMapNode[] = [
       { label: 'Proposals', href: '/life?section=proposals' },
       { label: 'Training', href: '/life?section=training' },
       { label: 'Practical projects', href: '/life?section=practical-projects' },
+      { label: 'Protocols', href: '/life?section=protocols' },
       { label: 'Things to check out', href: '/life?section=check-out' },
     ],
   },

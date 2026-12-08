@@ -17,6 +17,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import { supabase } from '../supabase'
 import type { LifeEntryKind } from './lifeEntryFields'
 import LifeEntries from './LifeEntries'
+import NoteProtocols from './NoteProtocols'
 import ThingsToCheckOut from './ThingsToCheckOut'
 import { emptyLifeTodoFields, lifeTodoSections, lifeTodoValues } from './lifeTodoFields'
 import type { LifeTodoFields, LifeTodoSection } from './lifeTodoFields'
@@ -118,6 +119,12 @@ function LifeTodos({ userId, initialSection, targetAction, entryTargets, initial
   const [checkOutDirty, setCheckOutDirty] = useState(false)
   const [checkOutBusy, setCheckOutBusy] = useState(false)
   const [checkOutLoadError, setCheckOutLoadError] = useState<string | null>(null)
+  const [protocolsStatus, setProtocolsStatus] = useState<{ count: number | null; hasError: boolean }>({ count: null, hasError: false })
+  const [protocolsDirty, setProtocolsDirty] = useState(false)
+  const [protocolsBusy, setProtocolsBusy] = useState(false)
+  const handleProtocolsStatus = useCallback((count: number | null, hasError: boolean) => {
+    setProtocolsStatus({ count, hasError })
+  }, [])
   const [notifications, setNotifications] = useState<{ id: number; message: string }[]>([])
   const nextNotificationId = useRef(0)
   const notifySuccess = useCallback((message: string) => {
@@ -127,7 +134,7 @@ function LifeTodos({ userId, initialSection, targetAction, entryTargets, initial
   const loading = version !== loadedVersion
 
   useEffect(() => {
-    if (!checkOutDirty) return
+    if (!checkOutDirty && !protocolsDirty) return
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
     }
@@ -149,7 +156,7 @@ function LifeTodos({ userId, initialSection, targetAction, entryTargets, initial
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', warnOnNavigation, true)
     }
-  }, [checkOutDirty])
+  }, [checkOutDirty, protocolsDirty])
 
   useEffect(() => {
     let active = true
@@ -329,6 +336,19 @@ function LifeTodos({ userId, initialSection, targetAction, entryTargets, initial
             <span>{label}</span>
           </Button>
         ))}
+        <Button type="button" className="note-section-button" variant={view === 'protocols' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'protocols'} aria-controls="life-section-protocols" onClick={() => setView('protocols')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 3h12v18H6z M9 7h6M9 11h6M9 15h6" />
+          </svg>
+          <span>Protocols</span>
+          {protocolsStatus.count !== null && protocolsStatus.count > 0 && (
+            <span className="small">{protocolsStatus.count} {protocolsStatus.count === 1 ? 'protocol' : 'protocols'}</span>
+          )}
+          {protocolsDirty && <span className="small">Unsaved changes</span>}
+          {protocolsStatus.hasError && <span className="small">Load error</span>}
+        </Button>
         <Button type="button" className="note-section-button" variant={view === 'check-out' ? 'primary' : 'outline-secondary'}
           aria-pressed={view === 'check-out'} aria-controls="life-section-check-out" onClick={() => setView('check-out')}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
@@ -386,12 +406,16 @@ function LifeTodos({ userId, initialSection, targetAction, entryTargets, initial
           <LifeEntries userId={userId} kind={kind} targetEntry={entryTargets[kind] ?? null} />
         </div>
       ))}
+      <div id="life-section-protocols" hidden={view !== 'protocols'}>
+        <NoteProtocols userId={userId} onDirtyChange={setProtocolsDirty} onBusyChange={setProtocolsBusy}
+          onSuccess={notifySuccess} onStatusChange={handleProtocolsStatus} />
+      </div>
       <div id="life-section-check-out" hidden={view !== 'check-out'}>
         <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
           onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
       </div>
       <ToastContainer position="bottom-end" className="position-fixed p-3" style={{ zIndex: 1100 }} aria-live="polite">
-        {checkOutBusy && (
+        {(checkOutBusy || protocolsBusy) && (
           <Toast bg="primary" role="status">
             <Toast.Body className="text-white d-flex align-items-center gap-2">
               <Spinner as="span" animation="border" size="sm" aria-hidden="true" />
@@ -421,7 +445,7 @@ export default function Life() {
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
   const section = params.get('section')
-  const initialView = section === 'check-out' || lifeEntrySections.some(({ view }) => view === section) ? section ?? 'todo' : 'todo'
+  const initialView = section === 'check-out' || section === 'protocols' || lifeEntrySections.some(({ view }) => view === section) ? section ?? 'todo' : 'todo'
   const entryTargets = Object.fromEntries(lifeEntrySections.map(({ kind, param }) => [kind, params.get(param)]))
   return session ? <LifeTodos
     key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${lifeEntrySections.map(({ param }) => params.get(param)).join(':')}`}
