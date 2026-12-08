@@ -4,6 +4,8 @@
 
 Organization contains To-do, Notebook, Life, and Warehouse; Extra contains
 Background Music, Books, Recovery, and Extension Data. The gear opens Settings.
+The sign-in status appears next to the gear; Settings shows the signed-in
+account and offers logout. Sign in from Home when signed out.
 Notebook keeps its existing `/note-keeping` address and links.
 
 ## Home

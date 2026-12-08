@@ -26,27 +26,8 @@ function Home() {
     setLoading(false)
   }
 
-  async function logout() {
-    setLoading(true)
-    await supabase.auth.signOut()
-    setLoading(false)
-  }
-
   if (session) {
-    return (
-      <>
-        <Card className="mx-auto" style={{ maxWidth: '24rem' }}>
-          <Card.Body>
-            <Card.Title>Welcome back</Card.Title>
-            <Card.Text>Signed in as {session.user.email}</Card.Text>
-            <Button variant="outline-danger" onClick={logout} disabled={loading}>
-              {loading ? 'Logging out…' : 'Logout'}
-            </Button>
-          </Card.Body>
-        </Card>
-        <HomePlanner key={session.user.id} userId={session.user.id} />
-      </>
-    )
+    return <HomePlanner key={session.user.id} userId={session.user.id} />
   }
 
   return (

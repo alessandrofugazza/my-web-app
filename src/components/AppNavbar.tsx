@@ -85,15 +85,20 @@ function NavbarSearch({ onNavigate }: { onNavigate: () => void }) {
 }
 
 function SettingsLink({ onClick }: { onClick: () => void }) {
+  const { session, loading } = useAuth()
+  const status = loading ? 'Checking sign-in' : session ? 'Signed in' : 'Signed out'
   return (
-    <Nav.Link as={NavLink} to="/settings" aria-label="Settings" title="Settings" onClick={onClick} className="app-navbar-settings">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="7" />
-        <circle cx="12" cy="12" r="2" />
-        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
-      </svg>
-    </Nav.Link>
+    <div className="d-flex align-items-center gap-1">
+      <span className={`small text-nowrap ${session && !loading ? 'text-success-emphasis' : 'text-body-secondary'}`} role="status">{status}</span>
+      <Nav.Link as={NavLink} to="/settings" aria-label="Settings" title="Settings" onClick={onClick} className="app-navbar-settings">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+        </svg>
+      </Nav.Link>
+    </div>
   )
 }
 
