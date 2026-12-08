@@ -7,16 +7,39 @@ export interface SiteMapNode {
 export const siteMap: SiteMapNode[] = [
   { label: 'Home', href: '/' },
   { label: 'Search', href: '/search' },
-  { label: 'Background Music', href: '/bg-music' },
+  {
+    label: 'Background Music', href: '/bg-music',
+    children: [{ label: 'Currently playing' }, { label: 'Tracks' }],
+  },
   {
     label: 'Progress', href: '/progress',
-    children: [{ label: 'Reading progress' }, { label: 'Edit reading details' }],
+    children: [
+      { label: 'Book progress' },
+      { label: "Today's progress" },
+      { label: 'Comparison vs yesterday' },
+      { label: 'Estimated time to finish' },
+      { label: 'Edit reading details' },
+    ],
   },
   {
     label: 'To-do', href: '/todo',
     children: [
-      { label: 'Ongoing tasks', href: '/todo?list=regular', children: [{ label: 'Tasks' }, { label: 'Subtasks' }] },
-      { label: 'Daily tasks', href: '/todo?list=daily', children: [{ label: 'Tasks' }, { label: 'Subtasks' }] },
+      {
+        label: 'Ongoing tasks', href: '/todo?list=regular',
+        children: [
+          { label: 'Add a task' },
+          { label: 'Remaining tasks' },
+          { label: 'Tasks', children: [{ label: 'To do and in progress' }, { label: 'Done' }, { label: 'Subtasks' }] },
+        ],
+      },
+      {
+        label: 'Daily tasks', href: '/todo?list=daily',
+        children: [
+          { label: 'Add a task' },
+          { label: 'Remaining tasks' },
+          { label: 'Tasks', children: [{ label: 'To do and in progress' }, { label: 'Done' }, { label: 'Subtasks' }] },
+        ],
+      },
     ],
   },
   {
