@@ -17,6 +17,7 @@ const projectSections = [
   { id: 'improvements', label: 'Improvements to be made' },
   { id: 'checks', label: 'Things to check' },
   { id: 'polish', label: 'Things to polish' },
+  { id: 'questions', label: 'Questions' },
 ] as const
 
 type ProjectSection = typeof projectSections[number]['id']

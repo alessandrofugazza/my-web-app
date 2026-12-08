@@ -35,7 +35,17 @@ export const siteMap: SiteMapNode[] = [
       },
       { label: 'Notes buffer', href: '/note-keeping?section=buffer' },
       { label: 'Lists', href: '/note-keeping?section=lists' },
-      { label: 'Projects', href: '/note-keeping?section=projects' },
+      {
+        label: 'Projects', href: '/note-keeping?section=projects',
+        children: [
+          { label: 'Ideas' },
+          { label: 'Features to implement' },
+          { label: 'Improvements to be made' },
+          { label: 'Things to check' },
+          { label: 'Things to polish' },
+          { label: 'Questions' },
+        ],
+      },
       { label: 'Protocols', href: '/note-keeping?section=protocols' },
     ],
   },
