@@ -4,6 +4,7 @@ import Card from 'react-bootstrap/Card'
 import Form from 'react-bootstrap/Form'
 import { supabase } from '../supabase'
 import { useAuth } from '../AuthContext'
+import DailyChecklist from './DailyChecklist'
 
 function Home() {
   const { session } = useAuth()
@@ -33,15 +34,18 @@ function Home() {
 
   if (session) {
     return (
-      <Card className="mx-auto" style={{ maxWidth: '24rem' }}>
-        <Card.Body>
-          <Card.Title>Welcome back</Card.Title>
-          <Card.Text>Signed in as {session.user.email}</Card.Text>
-          <Button variant="outline-danger" onClick={logout} disabled={loading}>
-            {loading ? 'Logging out…' : 'Logout'}
-          </Button>
-        </Card.Body>
-      </Card>
+      <>
+        <Card className="mx-auto" style={{ maxWidth: '24rem' }}>
+          <Card.Body>
+            <Card.Title>Welcome back</Card.Title>
+            <Card.Text>Signed in as {session.user.email}</Card.Text>
+            <Button variant="outline-danger" onClick={logout} disabled={loading}>
+              {loading ? 'Logging out…' : 'Logout'}
+            </Button>
+          </Card.Body>
+        </Card>
+        <DailyChecklist userId={session.user.id} />
+      </>
     )
   }
 

@@ -1,5 +1,17 @@
 # my-web-app
 
+## Home
+
+When signed in, the Home page shows a Dailies checklist that references other
+parts of the website: the number of tasks left in the To-do page's ongoing and
+daily lists (the plan is to clear both), followed by the next entry to complete
+in Life's Priorities, Effort, Menial, and No hurry actions, then Training,
+Decisions, Think through, Explore, Proposals, Practical projects, and Things to
+check out. The next entry is the one with the lowest priority rating (1 before
+5), with unrated entries last and older entries first on ties; on-hold entries
+are skipped. Completed sections show Done. Each row links to its section, and
+rows with a next entry open it directly where supported.
+
 ## Search
 
 Use Search in the navigation bar to find text in saved and synced entries,
