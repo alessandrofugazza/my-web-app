@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react'
+import Alert from 'react-bootstrap/Alert'
+import Button from 'react-bootstrap/Button'
+import Card from 'react-bootstrap/Card'
+import ListGroup from 'react-bootstrap/ListGroup'
+import Spinner from 'react-bootstrap/Spinner'
+import { useAuth } from '../AuthContext'
+import { supabase } from '../supabase'
+import { dailyGroups } from './dailyPlan'
+import { loadAllRows } from './paginatedRows'
+import { orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences'
+import type { PlannerItem, PlannerOrders } from './plannerPreferences'
+import { localDate } from './weeklyPlan'
+import { onHoldReview, projectReviewTasks, weeklyActionGroups, weeklyReviewGroups } from './weeklyReviewSources'
+
+type SettingsLists = Record<keyof PlannerOrders, PlannerItem[]>
+
+const sections: { key: keyof PlannerOrders; label: string }[] = [
+  { key: 'daily', label: 'Dailies' },
+  { key: 'actions', label: 'To do weekly' },
+  { key: 'reviews', label: 'Review weekly' },
+]
+
+function listOrders(lists: SettingsLists): PlannerOrders {
+  return {
+    daily: lists.daily.map(({ key }) => key),
+    actions: lists.actions.map(({ key }) => key),
+    reviews: lists.reviews.map(({ key }) => key),
+  }
+}
+
+function SettingsForUser({ userId }: { userId: string }) {
+  const [version, setVersion] = useState(0)
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null)
+  const [lists, setLists] = useState<SettingsLists | null>(null)
+  const [revision, setRevision] = useState('')
+  const [savedOrder, setSavedOrder] = useState('')
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const loading = version !== loadedVersion
+  const dirty = lists !== null && JSON.stringify(listOrders(lists)) !== savedOrder
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      try {
+        const today = localDate(new Date())
+        const [result, projects] = await Promise.all([
+          supabase.rpc('website_planner_state', { p_today: today }),
+          loadAllRows<{ id: string; title: string }>(
+            supabase, 'note_projects', 'id, title', { user_id: userId }, ['created_at', 'id'],
+          ),
+        ])
+        if (result.error) throw new Error(result.error.message)
+        if (projects.rows === null) throw new Error(projects.error)
+        const { settings } = parsePlannerState(result.data, today)
+        const next: SettingsLists = {
+          daily: orderItems(dailyGroups, settings.daily),
+          actions: orderItems(weeklyActionGroups, settings.actions),
+          reviews: orderItems([onHoldReview, ...weeklyReviewGroups, ...projectReviewTasks(projects.rows, [])], settings.reviews),
+        }
+        if (active) {
+          setLists(next)
+          setRevision(settings.revision)
+          setSavedOrder(JSON.stringify(listOrders(next)))
+          setLoadError(null)
+          setSaveError(null)
+          setSaved(false)
+        }
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load planner settings.')
+      }
+      if (active) setLoadedVersion(version)
+    }
+    void load()
+    return () => { active = false }
+  }, [userId, version])
+
+  useEffect(() => {
+    if (!dirty) return
+    function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+    function warnOnNavigation(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      if (!(event.target instanceof Element)) return
+      const link = event.target.closest('a[href]')
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
+      if (link.href !== window.location.href && !window.confirm('Discard unsaved planner settings?')) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    document.addEventListener('click', warnOnNavigation, true)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      document.removeEventListener('click', warnOnNavigation, true)
+    }
+  }, [dirty])
+
+  function move(section: keyof SettingsLists, index: number, direction: -1 | 1) {
+    setLists((current) => {
+      if (!current) return current
+      const next = [...current[section]]
+      const [item] = next.splice(index, 1)
+      next.splice(index + direction, 0, item)
+      return { ...current, [section]: next }
+    })
+    setSaved(false)
+  }
+
+  async function save() {
+    if (!lists) return
+    setSaving(true)
+    setSaveError(null)
+    setSaved(false)
+    try {
+      const orders = listOrders(lists)
+      const { data, error } = await supabase.rpc('website_save_planner_settings', {
+        p_revision: revision, p_daily_order: orders.daily,
+        p_action_order: orders.actions, p_review_order: orders.reviews,
+      })
+      if (error) throw new Error(error.message)
+      const settings = parsePlannerSettings(data)
+      setRevision(settings.revision)
+      setSavedOrder(JSON.stringify({ daily: settings.daily, actions: settings.actions, reviews: settings.reviews }))
+      setSaved(true)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save planner settings.')
+    }
+    setSaving(false)
+  }
+
+  return (
+    <div className="mx-auto" style={{ maxWidth: '48rem' }}>
+      <h1 className="h3">Settings</h1>
+      <p className="text-secondary">
+        Move groups up or down. The top is most important. Dailies follow this order;
+        weekly actions are scheduled before reviews, with each list's top unfinished groups on earlier days.
+        Groups remain together and their entry counts balance the daily workload.
+      </p>
+      <p className="small text-secondary">
+        These priorities are saved to your account. Newly added projects appear at the end of Review weekly.
+        They do not change the priority ratings of individual entries.
+      </p>
+      <div className="d-flex gap-2 mb-3">
+        <Button onClick={() => void save()} disabled={loading || saving || !!loadError || !dirty}>
+          {saving ? 'Saving...' : 'Save priorities'}
+        </Button>
+        <Button variant="outline-secondary" disabled={loading || saving} onClick={() => {
+          if (!dirty || window.confirm('Discard unsaved planner settings and reload?')) setVersion((current) => current + 1)
+        }}>Reload settings</Button>
+      </div>
+      {saveError && <Alert variant="danger">Could not save priorities: {saveError}</Alert>}
+      {saved && <Alert variant="success">Planner priorities saved.</Alert>}
+      {loadError ? <Alert variant="danger">
+        Could not load settings: {loadError} Apply the planner settings and cycles migration if needed, then reload.
+      </Alert> : loading ? <Spinner animation="border" role="status">
+        <span className="visually-hidden">Loading settings...</span>
+      </Spinner> : lists && sections.map(({ key, label }) => (
+        <Card key={key} as="section" aria-label={label} className="mb-4 border-secondary">
+          <Card.Header><h2 className="h5 mb-0">{label}</h2></Card.Header>
+          <ListGroup variant="flush">
+            {lists[key].map((item, index) => (
+              <ListGroup.Item key={item.key} className="d-flex justify-content-between align-items-center gap-2">
+                <span className="text-break" style={{ minWidth: 0 }}>{index + 1}. {item.label}</span>
+                <div className="d-flex flex-shrink-0 gap-1">
+                  <Button size="sm" variant="outline-secondary" disabled={saving || index === 0}
+                    aria-label={`Move ${item.label} up`} onClick={() => move(key, index, -1)}>Up</Button>
+                  <Button size="sm" variant="outline-secondary" disabled={saving || index === lists[key].length - 1}
+                    aria-label={`Move ${item.label} down`} onClick={() => move(key, index, 1)}>Down</Button>
+                </div>
+              </ListGroup.Item>
+            ))}
+          </ListGroup>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+export default function PlannerSettings() {
+  const { session } = useAuth()
+  return session ? <SettingsForUser key={session.user.id} userId={session.user.id} /> : null
+}

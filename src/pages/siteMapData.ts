@@ -8,6 +8,10 @@ export const siteMap: SiteMapNode[] = [
   { label: 'Home', href: '/', children: [{ label: 'Dailies' }, { label: 'Weeklies' }] },
   { label: 'Search', href: '/search' },
   {
+    label: 'Settings', href: '/settings',
+    children: [{ label: 'Dailies' }, { label: 'To do weekly' }, { label: 'Review weekly' }],
+  },
+  {
     label: 'Background Music', href: '/bg-music',
     children: [{ label: 'Currently playing' }, { label: 'Tracks' }],
   },

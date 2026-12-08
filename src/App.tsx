@@ -19,6 +19,7 @@ import WindowsTopics from './pages/WindowsTopics'
 import Life from './pages/Life'
 import SiteMap from './pages/SiteMap'
 import SiteSearch from './pages/SiteSearch'
+import PlannerSettings from './pages/PlannerSettings'
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<ProtectedRoute><SiteSearch /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><PlannerSettings /></ProtectedRoute>} />
             <Route
               path="/bg-music"
               element={

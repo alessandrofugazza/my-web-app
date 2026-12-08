@@ -6,15 +6,18 @@ When signed in, the Home page shows a Dailies checklist that references other
 parts of the website: the number of tasks left in the To-do page's ongoing and
 daily lists (the plan is to clear both), followed by the next entry to complete
 in Life's Priorities, Effort, Menial, and No hurry actions, then Training,
-Decisions, Think through, Explore, Proposals, Practical projects, and Things to
+Decisions, Ideas, Think through, Explore, Proposals, Practical projects, and Things to
 check out. The next entry is the one with the lowest priority rating (1 before
 5), with unrated entries last and older entries first on ties; on-hold entries
 are skipped. Completed sections show Done. Each row links to its section, and
 rows with a next entry open it directly where supported.
 
-Run `supabase/migrations/20261208090000_weekly_completions.sql` in the Supabase
-SQL editor to enable the Home page's Weeklies planner. It schedules doing all
-non-held Try again entries, reviewing all on-hold entries across Life and Note
+Run `supabase/migrations/20261208090000_weekly_completions.sql`, then
+`supabase/migrations/20261208100000_planner_settings_and_cycles.sql` in the Supabase
+SQL editor to enable the Home planner and its settings. The second migration
+preserves existing weekly completions and converts their weeks into cycles.
+Weeklies schedules doing all non-held Try again and Follow up entries,
+reviewing all on-hold entries across Life and Note
 Keeping (topics and subtopics), reviewing every Life subsection (including each
 To do section), reviewing the entire Lists section, and reviewing each Note
 Keeping project separately. A project review counts the project itself plus all
@@ -23,17 +26,36 @@ Reviews include held and completed entries; Lists counts lists plus their items,
 and Protocols counts protocols plus their rules. Doing Try again and reviewing
 Try again are separate weekly groups.
 
-The planner places larger groups first onto the least-loaded remaining day,
-using entry counts as the workload estimate. A group is never split, so an
-unusually large subsection can make one day heavier. It rebalances unfinished
-groups across today through Sunday when opened, when the browser regains focus,
-at local midnight, or with Refresh plan. Empty groups need no work. Check off a
-group only once the entire group is finished; completion is saved to your
-account, remains done despite count changes, and resets each local Monday.
+Settings contains three reorderable lists: Dailies, To do weekly, and Review
+weekly. Move groups up or down and save priorities to your account. Dailies
+display in that order. All weekly actions take precedence over reviews; within
+each list, higher-ranked unfinished groups get earlier workdays. New projects
+are appended to the review list. These group priorities do not change the
+priority ratings used to pick individual daily entries.
+
+The planner balances contiguous priority-ordered groups by entry count. A group
+is never split, so an unusually large subsection can make one day heavier.
+It rebalances unfinished groups across today through the cycle's end when
+opened, when the browser regains focus, at local midnight, or with Refresh
+planner. Empty groups need no work. Check off a group only once the entire group
+is finished; completion is saved to your account and remains done despite count
+changes or renaming a project.
 The entry count recorded when a group is finished counts toward that day's load,
 so finishing a review does not simply refill today with more weekly work.
-Unfinished work is rescheduled within the week; a new week starts a fresh plan.
-On-hold review rows link to each affected area.
+
+Use **Skip today and shift one day** when you cannot do today's plan. After
+confirmation, today's dailies are hidden without creating a doubled catch-up
+list, and unfinished weekly work is spread over tomorrow through a cycle end
+extended by one day. Completed groups stay done. A date can only be skipped once,
+even from multiple tabs. Higher-priority unfinished groups stay at the front
+after repeated skips; skipping every day still means no work can be completed.
+Skipping does not mark, delete, or duplicate the underlying entries.
+
+The first cycle is Monday through Sunday in local time. Each new cycle starts
+the day after the previous cycle ends and lasts seven days unless extended.
+Thus, after a skip, completions do not reset on Monday: they reset when the
+extended cycle ends. A new cycle starts a fresh checklist. On-hold review rows
+link to each affected area.
 
 ## Search
 

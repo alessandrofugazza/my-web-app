@@ -41,11 +41,20 @@ export const lifeReviews: ReviewGroup[] = [
   },
 ]
 
-export const weeklyReviewGroups: ReviewGroup[] = [
+export const weeklyActionGroups: ReviewGroup[] = [
   {
     key: 'do-try-again', label: 'Do all Try again entries', href: '/life?section=try-again',
     sources: [{ table: 'life_try_again', filters: { on_hold: false } }],
   },
+  {
+    key: 'do-follow-up', label: 'Do all Follow up entries', href: '/life?section=follow-up',
+    sources: [{ table: 'life_follow_up', filters: { on_hold: false } }],
+  },
+]
+
+export const onHoldReview = { key: 'review-on-hold', label: 'Review all on-hold entries' }
+
+export const weeklyReviewGroups: ReviewGroup[] = [
   ...lifeReviews,
   {
     key: 'review-lists', label: 'Review all Lists', href: '/note-keeping?section=lists',
@@ -63,7 +72,7 @@ export function projectReviewTasks(
     const count = 1 + (counts.get(project.id) ?? 0)
     const href = `/note-keeping?${new URLSearchParams({ section: 'projects', project: project.id })}`
     return {
-      key: `review-note-project-${project.id}`, label: `Review project: ${project.title}`, count,
+      key: `review-note-project-${project.id}`, label: `Review project: ${project.title}`, count, category: 'review',
       links: [{ label: 'Open project', href, count }],
     }
   })

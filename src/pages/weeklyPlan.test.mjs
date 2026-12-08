@@ -2,70 +2,68 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { loadAllRows } from './paginatedRows.ts'
-import { balanceWeek, localDate, weekDates } from './weeklyPlan.ts'
+import { addDays, balanceWeek, localDate, prioritizeWeeklyTasks } from './weeklyPlan.ts'
 import { projectReviewTasks } from './weeklyReviewSources.ts'
+import { orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences.ts'
 
 function tasksFor(counts) {
-  return counts.map((count, index) => ({ key: `task-${index}`, label: `Review ${index}`, count, links: [] }))
+  return counts.map((count, index) => ({ key: `task-${index}`, label: `Review ${index}`, category: 'review', count, links: [] }))
 }
 
-test('balances by entry count without splitting or duplicating groups', () => {
-  const tasks = tasksFor([30, 20, 15, 10, 10, 10, 5, 5, 5, 5, 5, 5])
-  const days = balanceWeek(tasks, new Map(), '2026-12-07')
-  assert.deepEqual(days.map((day) => day.count), [30, 20, 15, 15, 15, 15, 15])
+test('balances entry counts while keeping groups whole and in priority order', () => {
+  const tasks = tasksFor([9, 1, 7, 3, 6, 4, 10, 2])
+  const days = balanceWeek(tasks, new Map(), '2026-12-11', '2026-12-13')
+  assert.deepEqual(days.map((day) => day.count), [17, 13, 12])
   assert.deepEqual(days.flatMap((day) => day.tasks).map((task) => task.key).sort(),
     tasks.map((task) => task.key).sort())
+  assert.deepEqual(days.flatMap((day) => day.tasks), tasks)
   for (const day of days) {
     assert.equal(day.count, day.tasks.reduce((sum, task) => sum + task.count, 0))
   }
-  assert.deepEqual(balanceWeek([...tasks].reverse(), new Map(), '2026-12-07'), days)
+  assert.equal(balanceWeek([...tasks].reverse(), new Map(), '2026-12-11', '2026-12-13')[0].tasks[0].key, tasks.at(-1).key)
 })
 
 test('carries all unfinished groups into remaining days and excludes empty or completed groups', () => {
   const tasks = tasksFor([100, 30, 20, 10, 0])
   const completed = new Map([['task-0', { date: '2026-12-08', count: 100 }]])
-  const days = balanceWeek(tasks, completed, '2026-12-12')
+  const days = balanceWeek(tasks, completed, '2026-12-12', '2026-12-13')
   assert.deepEqual(days.map((day) => day.date), ['2026-12-12', '2026-12-13'])
   assert.deepEqual(days.map((day) => day.count), [30, 30])
   assert.deepEqual(days.flatMap((day) => day.tasks).map((task) => task.key), ['task-1', 'task-2', 'task-3'])
   tasks[0].count = 200
-  assert.deepEqual(balanceWeek(tasks, completed, '2026-12-12'), days)
-  const sunday = balanceWeek(tasks, completed, '2026-12-13')
+  assert.deepEqual(balanceWeek(tasks, completed, '2026-12-12', '2026-12-13'), days)
+  const sunday = balanceWeek(tasks, completed, '2026-12-13', '2026-12-13')
   assert.equal(sunday.length, 1)
   assert.equal(sunday[0].count, 60)
 })
 
 test('rebalances changed counts but starts a fresh plan with a new weekly completion set', () => {
   const tasks = tasksFor([10, 9, 8])
-  const saturday = balanceWeek(tasks, new Map(), '2026-12-12')
+  const saturday = balanceWeek(tasks, new Map(), '2026-12-12', '2026-12-13')
   assert.deepEqual(saturday.map((day) => day.count), [10, 17])
   tasks[2].count = 30
-  assert.deepEqual(balanceWeek(tasks, new Map(), '2026-12-12').map((day) => day.count), [30, 19])
+  assert.deepEqual(balanceWeek(tasks, new Map(), '2026-12-12', '2026-12-13').map((day) => day.count), [19, 30])
   const completed = new Map(tasks.map((task) => [task.key, { date: '2026-12-12', count: task.count }]))
-  assert.equal(balanceWeek(tasks, completed, '2026-12-13')[0].count, 0)
-  assert.equal(balanceWeek(tasks, new Map(), '2026-12-14').flatMap((day) => day.tasks).length, 3)
+  assert.equal(balanceWeek(tasks, completed, '2026-12-13', '2026-12-13')[0].count, 0)
+  assert.equal(balanceWeek(tasks, new Map(), '2026-12-14', '2026-12-20').flatMap((day) => day.tasks).length, 3)
 })
 
 test('completed work still weighs on today instead of refilling it with future groups', () => {
   const tasks = tasksFor([30, 10, 10, 10, 10, 10, 10])
   const completed = new Map([['task-0', { date: '2026-12-07', count: 30 }]])
   tasks[0].count = 0
-  const days = balanceWeek(tasks, completed, '2026-12-07')
+  const days = balanceWeek(tasks, completed, '2026-12-07', '2026-12-13')
   assert.equal(days[0].completedCount, 30)
   assert.deepEqual(days[0].tasks, [])
   assert.deepEqual(days.map((day) => day.count), [30, 10, 10, 10, 10, 10, 10])
   assert.equal(days.flatMap((day) => day.tasks).length, 6)
 })
 
-test('uses local calendar weeks across year and daylight-saving boundaries', () => {
+test('uses local calendar days across year and daylight-saving boundaries', () => {
   assert.equal(localDate(new Date(2026, 11, 8, 23, 59)), '2026-12-08')
-  assert.deepEqual(weekDates('2027-01-03'), [
-    '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
-  ])
-  assert.equal(weekDates('2027-01-04')[0], '2027-01-04')
-  assert.deepEqual(weekDates('2026-03-29'), [
-    '2026-03-23', '2026-03-24', '2026-03-25', '2026-03-26', '2026-03-27', '2026-03-28', '2026-03-29',
-  ])
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01')
+  assert.equal(addDays('2026-03-28', 2), '2026-03-30')
+  assert.equal(addDays('2026-10-24', 2), '2026-10-26')
 })
 
 test('schedules each project with all its subsection entries, including empty projects', () => {
@@ -87,7 +85,7 @@ test('schedules each project with all its subsection entries, including empty pr
   ])
   assert.equal(tasks[0].label, 'Review project: Same title')
   assert.equal(tasks[0].links[0].href, '/note-keeping?section=projects&project=one')
-  assert.deepEqual(balanceWeek(tasks, new Map(), '2026-12-07').flatMap((day) => day.tasks)
+  assert.deepEqual(balanceWeek(tasks, new Map(), '2026-12-07', '2026-12-13').flatMap((day) => day.tasks)
     .map((task) => task.key).sort(), tasks.map((task) => task.key).sort())
 })
 
@@ -98,10 +96,67 @@ test('project completions remain independent and survive a rename or entry chang
   const tasks = projectReviewTasks(projects, [
     { project_id: 'one' }, { project_id: 'one' }, { project_id: 'two' },
   ])
-  const days = balanceWeek(tasks, completed, '2026-12-07')
+  const days = balanceWeek(tasks, completed, '2026-12-07', '2026-12-13')
   assert.deepEqual(days.flatMap((day) => day.tasks).map((task) => task.key), ['review-note-project-two'])
   assert.equal(days[0].completedCount, 2)
-  assert.equal(balanceWeek(tasks, new Map(), '2026-12-14').flatMap((day) => day.tasks).length, 2)
+  assert.equal(balanceWeek(tasks, new Map(), '2026-12-14', '2026-12-20').flatMap((day) => day.tasks).length, 2)
+})
+
+test('applies saved ranks, always puts actions before reviews, and appends new groups', () => {
+  const tasks = tasksFor([1, 2, 3, 4, 5])
+  tasks[1].category = 'action'
+  tasks[3].category = 'action'
+  const ordered = prioritizeWeeklyTasks(tasks, {
+    actions: ['task-3', 'task-1'], reviews: ['deleted-project', 'task-2', 'task-0'],
+  })
+  assert.deepEqual(ordered.map((task) => task.key), ['task-3', 'task-1', 'task-2', 'task-0', 'task-4'])
+  assert.deepEqual(balanceWeek(ordered, new Map(), '2026-12-07', '2026-12-13')
+    .flatMap((day) => day.tasks), ordered)
+  assert.deepEqual(orderItems(tasks, ['task-4', 'task-0']).map((task) => task.key),
+    ['task-4', 'task-0', 'task-1', 'task-2', 'task-3'])
+})
+
+test('repeated skips extend the cycle without stacking or burying the top unfinished group', () => {
+  const tasks = tasksFor([10, 10, 10, 10, 10, 10, 10])
+  let today = '2026-12-07'
+  let end = '2026-12-13'
+  for (let skipped = 0; skipped < 3; skipped++) {
+    end = addDays(end, 1)
+    const days = balanceWeek(tasks, new Map(), today, end, true)
+    assert.deepEqual(days[0].tasks, [])
+    assert.equal(days[0].skipped, true)
+    assert.deepEqual(days.slice(1).map((day) => day.count), [10, 10, 10, 10, 10, 10, 10])
+    assert.equal(days[1].tasks[0].key, tasks[0].key)
+    assert.equal(days[1].date, addDays(today, 1))
+    today = addDays(today, 1)
+  }
+  const completed = new Map([[tasks[0].key, { date: today, count: 10 }]])
+  const resumed = balanceWeek(tasks, completed, today, end)
+  assert.deepEqual(resumed.flatMap((day) => day.tasks).map((task) => task.key), tasks.slice(1).map((task) => task.key))
+  assert.equal(resumed[0].completedCount, 10)
+})
+
+test('a Sunday skip stays in the same extended cycle and preserves completed work', () => {
+  const tasks = tasksFor([4, 6])
+  const completed = new Map([[tasks[0].key, { date: '2026-12-13', count: 4 }]])
+  const days = balanceWeek(tasks, completed, '2026-12-13', '2026-12-14', true)
+  assert.equal(days[0].completedCount, 4)
+  assert.deepEqual(days[0].tasks, [])
+  assert.equal(days[1].date, '2026-12-14')
+  assert.deepEqual(days[1].tasks, [tasks[1]])
+})
+
+test('validates persisted priorities and extended cycles instead of silently defaulting', () => {
+  const settings = { daily_order: ['daily-ideas'], action_order: ['do-follow-up'], review_order: [], revision: 'r' }
+  assert.deepEqual(parsePlannerSettings(settings).daily, ['daily-ideas'])
+  assert.throws(() => parsePlannerSettings({ ...settings, daily_order: ['same', 'same'] }), /invalid planner settings/)
+  assert.throws(() => parsePlannerSettings({ ...settings, action_order: null }), /invalid planner settings/)
+  const state = { settings, cycle: { start_date: '2026-12-07', end_date: '2026-12-15' }, skipped_today: true }
+  assert.equal(parsePlannerState(state, '2026-12-14').cycle.start, '2026-12-07')
+  assert.throws(() => parsePlannerState(state, '2026-12-16'), /invalid weekly cycle/)
+  assert.throws(() => parsePlannerState(state, '2026-12-15'), /invalid weekly cycle/)
+  assert.throws(() => parsePlannerState({ ...state, cycle: { start_date: '2026-02-30', end_date: '2026-12-15' } }, '2026-12-08'),
+    /invalid weekly cycle/)
 })
 
 test('loads every project, project entry and completion even when the server paginates results', async () => {
@@ -133,7 +188,7 @@ test('loads every project, project entry and completion even when the server pag
     loadAllRows(client, 'note_projects', 'id, title', { user_id: 'owner' }, ['created_at', 'id']),
     loadAllRows(client, 'note_project_entries', 'project_id', { user_id: 'owner' }, ['created_at', 'id']),
     loadAllRows(client, 'weekly_completions', 'task_key, completed_on, entry_count',
-      { user_id: 'owner', week_start: '2026-12-07' }, ['task_key']),
+      { user_id: 'owner', cycle_start: '2026-12-07' }, ['task_key']),
   ])
   assert.equal(projects.error, null)
   assert.equal(entries.error, null)
@@ -144,7 +199,7 @@ test('loads every project, project entry and completion even when the server pag
   assert.equal(projectReviewTasks(projects.rows, entries.rows).at(-1).count, 1202)
   assert.ok(requests.every((url) => url.searchParams.get('user_id') === 'eq.owner'))
   assert.ok(requests.filter((url) => url.pathname.endsWith('/weekly_completions'))
-    .every((url) => url.searchParams.get('week_start') === 'eq.2026-12-07'))
+    .every((url) => url.searchParams.get('cycle_start') === 'eq.2026-12-07'))
 })
 
 test('surfaces errors instead of treating an incomplete project query as empty', async () => {

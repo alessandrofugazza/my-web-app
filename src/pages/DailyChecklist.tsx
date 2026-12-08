@@ -7,8 +7,11 @@ import ListGroup from 'react-bootstrap/ListGroup'
 import Spinner from 'react-bootstrap/Spinner'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { dailyEntryGroups, dailyTaskGroups } from './dailyPlan'
+import { orderItems } from './plannerPreferences'
 
 interface DailyRow {
+  key: string
   label: string
   href: string
   detail: string | null
@@ -18,22 +21,6 @@ interface NextEntry {
   id: string
   title: string
 }
-
-const lifeTodoSections = [
-  { label: 'Priorities', section: 'priorities' },
-  { label: 'Effort', section: 'effort' },
-  { label: 'Menial', section: 'menial' },
-  { label: 'No hurry', section: 'no hurry' },
-]
-
-const entrySections = [
-  { label: 'Training', table: 'life_training', section: 'training', param: 'training' },
-  { label: 'Decisions', table: 'life_decisions', section: 'decisions', param: 'decision' },
-  { label: 'Think through', table: 'life_think_through', section: 'think-through', param: 'think' },
-  { label: 'Explore', table: 'life_explore', section: 'explore', param: 'explore' },
-  { label: 'Proposals', table: 'life_proposals', section: 'proposals', param: 'proposal' },
-  { label: 'Practical projects', table: 'life_practical_projects', section: 'practical-projects', param: 'project' },
-]
 
 async function countRemainingTasks(userId: string, listType: 'regular' | 'daily') {
   const { count, error } = await supabase.from('todo_tasks').select('id', { count: 'exact', head: true })
@@ -53,14 +40,9 @@ async function nextEntry(userId: string, table: string, lifeTodoSection?: string
   return data[0] ?? null
 }
 
-function taskCountRow(label: string, list: 'regular' | 'daily', count: number): DailyRow {
-  return {
-    label, href: `/todo?list=${list}`,
-    detail: count === 0 ? null : `${count} task${count === 1 ? '' : 's'} left`,
-  }
-}
-
-export default function DailyChecklist({ userId }: { userId: string }) {
+export default function DailyChecklist({ userId, order, skipped }: {
+  userId: string; order: string[]; skipped: boolean
+}) {
   const [rows, setRows] = useState<DailyRow[]>([])
   const [loadedVersion, setLoadedVersion] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -71,37 +53,28 @@ export default function DailyChecklist({ userId }: { userId: string }) {
     let active = true
     async function load() {
       try {
-        const [regular, daily, checkOut, ...picks] = await Promise.all([
-          countRemainingTasks(userId, 'regular'),
-          countRemainingTasks(userId, 'daily'),
-          nextEntry(userId, 'note_check_entries'),
-          ...lifeTodoSections.map(({ section }) => nextEntry(userId, 'life_todos', section)),
-          ...entrySections.map(({ table }) => nextEntry(userId, table)),
+        const [counts, picks] = await Promise.all([
+          Promise.all(dailyTaskGroups.map(({ list }) => countRemainingTasks(userId, list))),
+          Promise.all(dailyEntryGroups.map(({ table, todoSection }) => nextEntry(userId, table, todoSection))),
         ])
         if (!active) return
-        const lifeTodoRows = lifeTodoSections.map(({ label, section }, index): DailyRow => {
+        const entryRows = dailyEntryGroups.map(({ key, label, section, param }, index): DailyRow => {
           const entry = picks[index]
+          const params = new URLSearchParams({ section })
+          if (entry && param) params.set(param, entry.id)
           return {
-            label,
-            href: `/life?${new URLSearchParams(entry ? { section, action: entry.id } : { section })}`,
+            key, label, href: `/life?${params}`,
             detail: entry?.title ?? null,
           }
         })
-        const entryRows = entrySections.map(({ label, section, param }, index): DailyRow => {
-          const entry = picks[lifeTodoSections.length + index]
+        const taskRows = dailyTaskGroups.map(({ key, label, list }, index): DailyRow => {
+          const count = counts[index]
           return {
-            label,
-            href: `/life?${new URLSearchParams(entry ? { section, [param]: entry.id } : { section })}`,
-            detail: entry?.title ?? null,
+            key, label, href: `/todo?list=${list}`,
+            detail: count === 0 ? null : `${count} task${count === 1 ? '' : 's'} left`,
           }
         })
-        setRows([
-          taskCountRow('Ongoing tasks', 'regular', regular),
-          taskCountRow('Daily tasks', 'daily', daily),
-          ...lifeTodoRows,
-          ...entryRows,
-          { label: 'Things to check out', href: '/life?section=check-out', detail: checkOut?.title ?? null },
-        ])
+        setRows([...taskRows, ...entryRows])
         setLoadError(null)
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Could not load the dailies.')
@@ -116,14 +89,15 @@ export default function DailyChecklist({ userId }: { userId: string }) {
     <Card className="mx-auto mt-4 shadow-sm border-secondary" style={{ maxWidth: '40rem' }}>
       <Card.Header><h2 className="h5 mb-0">Dailies</h2></Card.Header>
       <Card.Body>
-        <p className="text-secondary">Clear both task lists, then complete the next entry of each section.</p>
-        {loadError ? <Alert variant="danger" role="alert">Could not load the dailies: {loadError}{' '}
+        <p className="text-secondary">Follow your priority order: clear each task list and complete the next entry of each other section.</p>
+        {skipped ? <Alert variant="info">Today is skipped. Dailies resume tomorrow without an extra catch-up list.</Alert>
+          : loadError ? <Alert variant="danger" role="alert">Could not load the dailies: {loadError}{' '}
           <Button size="sm" variant="outline-danger" onClick={() => setVersion((current) => current + 1)}>Retry</Button>
         </Alert> : loading
           ? <Spinner animation="border" role="status"><span className="visually-hidden">Loading dailies...</span></Spinner>
           : <ListGroup>
-            {rows.map((row) => (
-              <ListGroup.Item key={row.label} className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            {orderItems(rows, order).map((row) => (
+              <ListGroup.Item key={row.key} className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <Link to={row.href}>{row.label}</Link>
                 {row.detail === null
                   ? <Badge bg="success">Done</Badge>

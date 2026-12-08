@@ -46,6 +46,9 @@ function AppNavbar() {
             <Nav.Link as={NavLink} to="/extension-data">
               Extension Data
             </Nav.Link>
+            <Nav.Link as={NavLink} to="/settings">
+              Settings
+            </Nav.Link>
           </Nav>
         </Navbar.Collapse>
       </Container>
