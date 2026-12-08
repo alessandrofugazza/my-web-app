@@ -4,7 +4,7 @@ import { searchRow, searchSources, searchWindowsTopic } from './searchIndex'
 import type { SearchResult, SearchSource } from './searchIndex'
 import { parseWindowsTopics } from './windowsTopicSnapshot'
 
-async function searchTable(source: SearchSource, userId: string, query: string, signal: AbortSignal): Promise<SearchResult[]> {
+async function searchTable(source: SearchSource, userId: string, query: string, includeLinks: boolean, signal: AbortSignal): Promise<SearchResult[]> {
   const results: SearchResult[] = []
   let offset = 0
   let expectedCount: number | null = null
@@ -23,7 +23,7 @@ async function searchTable(source: SearchSource, userId: string, query: string, 
     }
     expectedCount = count
     for (const row of data) {
-      const result = searchRow(source, row, query)
+      const result = searchRow(source, row, query, includeLinks)
       if (result) results.push(result)
     }
     offset += data.length
@@ -31,22 +31,23 @@ async function searchTable(source: SearchSource, userId: string, query: string, 
   }
 }
 
-async function searchWindowsSnapshot(query: string, signal: AbortSignal): Promise<SearchResult[]> {
+async function searchWindowsSnapshot(query: string, includeLinks: boolean, signal: AbortSignal): Promise<SearchResult[]> {
   const { data, error } = await supabase.rpc('website_load_windows_topics').abortSignal(signal)
   if (error) throw new Error(error.message)
   return parseWindowsTopics(data).flatMap((topic) => {
-    const result = searchWindowsTopic(topic, query)
+    const result = searchWindowsTopic(topic, query, includeLinks)
     return result ? [result] : []
   })
 }
 
-export function useSiteSearch(query: string, userId: string | undefined) {
+export function useSiteSearch(query: string, userId: string | undefined, includeLinks = false) {
   const [completed, setCompleted] = useState<{
-    term: string; userId: string; revision: number; results: SearchResult[]; errors: string[]
+    term: string; userId: string; revision: number; includeLinks: boolean; results: SearchResult[]; errors: string[]
   } | null>(null)
   const [revision, setRevision] = useState(0)
   const term = query.trim()
-  const current = completed?.term === term && completed.userId === userId && completed.revision === revision
+  const current = completed?.term === term && completed.userId === userId
+    && completed.revision === revision && completed.includeLinks === includeLinks
     ? completed : null
   const loading = !!term && !!userId && !current
 
@@ -58,8 +59,8 @@ export function useSiteSearch(query: string, userId: string | undefined) {
     const timer = window.setTimeout(() => {
       async function search() {
         const jobs = [
-          ...searchSources.map((source) => searchTable(source, searchUserId, term, controller.signal)),
-          searchWindowsSnapshot(term, controller.signal),
+          ...searchSources.map((source) => searchTable(source, searchUserId, term, includeLinks, controller.signal)),
+          searchWindowsSnapshot(term, includeLinks, controller.signal),
         ]
         const settled = await Promise.allSettled(jobs)
         if (!active) return
@@ -75,12 +76,12 @@ export function useSiteSearch(query: string, userId: string | undefined) {
           }
         })
         found.sort((a, b) => a.area.localeCompare(b.area) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key))
-        setCompleted({ term, userId: searchUserId, revision, results: found, errors: failures })
+        setCompleted({ term, userId: searchUserId, revision, includeLinks, results: found, errors: failures })
       }
       void search()
     }, 300)
     return () => { active = false; window.clearTimeout(timer); controller.abort() }
-  }, [term, userId, revision])
+  }, [term, userId, revision, includeLinks])
 
   return {
     term, current, loading,

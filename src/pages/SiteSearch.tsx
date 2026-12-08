@@ -13,7 +13,8 @@ export default function SiteSearch() {
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const [shown, setShown] = useState(50)
-  const { term, current, loading, reset, retry } = useSiteSearch(query, session?.user.id)
+  const [includeLinks, setIncludeLinks] = useState(false)
+  const { term, current, loading, reset, retry } = useSiteSearch(query, session?.user.id, includeLinks)
 
   return (
     <div className="my-4">
@@ -30,6 +31,15 @@ export default function SiteSearch() {
             setParams(next, { replace: true })
           }} />
         </Form.Group>
+        <details className="mt-3">
+          <summary>Advanced settings</summary>
+          <Form.Check className="mt-2" id="site-search-include-links" label="Include links"
+            checked={includeLinks} onChange={(event) => {
+              reset()
+              setShown(50)
+              setIncludeLinks(event.target.checked)
+            }} />
+        </details>
       </Form>
       {loading && <Spinner animation="border" role="status"><span className="visually-hidden">Searching...</span></Spinner>}
       {current && current.errors.length > 0 && <Alert variant="danger" role="alert">

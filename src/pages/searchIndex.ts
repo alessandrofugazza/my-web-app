@@ -17,6 +17,7 @@ export interface SearchSource {
   path: string
   columns: string[]
   text: string[]
+  linkFields?: string[]
   title: string
   ownership?: 'user' | 'rls' | 'page'
 }
@@ -38,7 +39,7 @@ export const searchSources: SearchSource[] = [
   { table: 'life_practical_projects', area: 'Life', kind: 'Practical project', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'life_idea_tags', area: 'Life', kind: 'Idea tag', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'website_note_topics', area: 'Notebook', kind: 'Topic', path: '/note-keeping', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'windows_topic_entries', area: 'Notebook', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], title: 'content' },
+  { table: 'windows_topic_entries', area: 'Notebook', kind: 'Topic entry', path: '/note-keeping', columns: ['id', 'topic_id', 'section', 'content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], text: ['content', 'resource_comment', 'resource_link', 'resource_quote', 'resource_source_name'], linkFields: ['resource_link'], title: 'content' },
   { table: 'windows_topic_notepads', area: 'Notebook', kind: 'Topic notepad', path: '/note-keeping', columns: ['topic_id', 'content'], text: ['content'], title: 'content' },
   { table: 'note_topic_subtopics', area: 'Notebook', kind: 'Subtopic', path: '/note-keeping', columns: ['id', 'topic_id', 'title', 'comment', 'hold_comment'], text: ['title', 'comment', 'hold_comment'], title: 'title' },
   { table: 'note_topic_classifications', area: 'Notebook', kind: 'Topic hold reason', path: '/note-keeping', columns: ['topic_id', 'hold_comment'], text: ['hold_comment'], title: 'hold_comment' },
@@ -50,7 +51,7 @@ export const searchSources: SearchSource[] = [
   { table: 'note_project_entries', area: 'Notebook', kind: 'Project entry', path: '/note-keeping', columns: ['id', 'project_id', 'section', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'note_protocols', area: 'Life', kind: 'Protocol', path: '/life', columns: ['id', 'title', 'comment'], text: ['title', 'comment'], title: 'title' },
   { table: 'note_protocol_rules', area: 'Life', kind: 'Protocol rule', path: '/life', columns: ['id', 'protocol_id', 'rule'], text: ['rule'], title: 'rule' },
-  { table: 'note_check_entries', area: 'Life', kind: 'Thing to check out', path: '/life', columns: ['id', 'title', 'comment', 'link'], text: ['title', 'comment', 'link'], title: 'title' },
+  { table: 'note_check_entries', area: 'Life', kind: 'Thing to check out', path: '/life', columns: ['id', 'title', 'comment', 'link'], text: ['title', 'comment', 'link'], linkFields: ['link'], title: 'title' },
   { table: 'note_check_categories', area: 'Life', kind: 'Check-out category', path: '/life', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'books', area: 'Books', kind: 'Book', path: '/books', columns: ['id', 'title', 'author', 'notes'], text: ['title', 'author', 'notes'], title: 'title', ownership: 'rls' },
   { table: 'sources', area: 'Books', kind: 'Book source', path: '/books', columns: ['id', 'name'], text: ['name'], title: 'name', ownership: 'rls' },
@@ -60,9 +61,9 @@ export const searchSources: SearchSource[] = [
   { table: 'warehouse_rooms', area: 'Warehouse', kind: 'Room', path: '/warehouse', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'warehouse_containers', area: 'Warehouse', kind: 'Container', path: '/warehouse', columns: ['id', 'name'], text: ['name'], title: 'name' },
   { table: 'warehouse_container_types', area: 'Warehouse', kind: 'Container type', path: '/warehouse', columns: ['id', 'name'], text: ['name'], title: 'name' },
-  { table: 'pages', area: 'Extension Data', kind: 'Page', path: '/extension-data', columns: ['id', 'url'], text: ['url'], title: 'url' },
-  { table: 'page_notes', area: 'Extension Data', kind: 'Page note', path: '/extension-data', columns: ['id', 'note', 'pages!inner(url,user_id)'], text: ['note', 'pages.url'], title: 'note', ownership: 'page' },
-  { table: 'reading_locations', area: 'Extension Data', kind: 'Reading location', path: '/extension-data', columns: ['id', 'url', 'quote', 'prefix', 'suffix'], text: ['url', 'quote', 'prefix', 'suffix'], title: 'url' },
+  { table: 'pages', area: 'Extension Data', kind: 'Page', path: '/extension-data', columns: ['id', 'url'], text: ['url'], linkFields: ['url'], title: 'url' },
+  { table: 'page_notes', area: 'Extension Data', kind: 'Page note', path: '/extension-data', columns: ['id', 'note', 'pages!inner(url,user_id)'], text: ['note', 'pages.url'], linkFields: ['pages.url'], title: 'note', ownership: 'page' },
+  { table: 'reading_locations', area: 'Extension Data', kind: 'Reading location', path: '/extension-data', columns: ['id', 'url', 'quote', 'prefix', 'suffix'], text: ['url', 'quote', 'prefix', 'suffix'], linkFields: ['url'], title: 'url' },
 ]
 
 const lifeEntryRoutes: Record<string, { section: string; param: string }> = {
@@ -88,36 +89,48 @@ function textAt(row: Record<string, unknown>, path: string): string {
   return typeof value === 'string' ? value : ''
 }
 
-function excerptFor(text: string, needle: string): string {
-  const index = text.toLocaleLowerCase().indexOf(needle)
+function excerptFor(text: string, index: number, needle: string): string {
   const start = Math.max(0, index - 80)
   const end = Math.min(text.length, index + needle.length + 120)
   return `${start ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
 }
 
-function stringValues(value: unknown): string[] {
+function stringValues(value: unknown, includeLinks: boolean): string[] {
   if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(stringValues)
-  if (value && typeof value === 'object') return Object.values(value).flatMap(stringValues)
+  if (Array.isArray(value)) return value.flatMap((item) => stringValues(item, includeLinks))
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => {
+    const linkField = /(?:^|_)(?:url|uri|link|href)$/i.test(key) || /(?:Url|Uri|Link|Href)$/.test(key)
+    if (!includeLinks && typeof item === 'string' && linkField) return []
+    return stringValues(item, includeLinks)
+  })
   return []
 }
 
-export function searchWindowsTopic(topic: WindowsTopic, query: string): SearchResult | null {
+function matchText(values: string[], needle: string, includeLinks: boolean): { text: string; index: number } | null {
+  for (const text of values) {
+    const searchable = includeLinks ? text : text.replace(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, (url) => '\0'.repeat(url.length))
+    const index = searchable.toLocaleLowerCase().indexOf(needle)
+    if (index >= 0) return { text, index }
+  }
+  return null
+}
+
+export function searchWindowsTopic(topic: WindowsTopic, query: string, includeLinks = false): SearchResult | null {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return null
-  const match = stringValues([topic.name, topic.snapshot, topic.details, topic.activity])
-    .find((value) => value.toLocaleLowerCase().includes(needle))
+  const match = matchText(stringValues([topic.name, topic.snapshot, topic.details, topic.activity], includeLinks), needle, includeLinks)
   if (!match) return null
   return {
     key: `windows:${topic.id}`, area: 'Notebook', kind: 'Windows topic data', title: topic.name,
-    excerpt: excerptFor(match, needle), href: `/note-keeping?${new URLSearchParams({ topic: topic.id })}`, direct: false,
+    excerpt: excerptFor(match.text, match.index, needle), href: `/note-keeping?${new URLSearchParams({ topic: topic.id })}`, direct: false,
   }
 }
 
-export function searchRow(source: SearchSource, row: Record<string, unknown>, query: string): SearchResult | null {
+export function searchRow(source: SearchSource, row: Record<string, unknown>, query: string, includeLinks = false): SearchResult | null {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return null
-  const match = source.text.map((field) => textAt(row, field)).find((value) => value.toLocaleLowerCase().includes(needle))
+  const fields = includeLinks ? source.text : source.text.filter((field) => !source.linkFields?.includes(field))
+  const match = matchText(fields.map((field) => textAt(row, field)), needle, includeLinks)
   if (!match) return null
   const id = String(row.id ?? row.topic_id ?? '')
   if (!id) throw new Error(`Missing identifier in ${source.kind}.`)
@@ -166,6 +179,6 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
   else if (source.table === 'note_protocols' || source.table === 'note_protocol_rules') params.set('section', 'protocols')
   else if (source.table === 'note_check_entries' || source.table === 'note_check_categories') params.set('section', 'check-out')
   return { key: `${source.table}:${id}`, area: source.area, kind: source.kind, title: textAt(row, source.title) || source.kind,
-    excerpt: excerptFor(match, needle), href: `${source.path}${params.size ? `?${params}` : ''}`, direct }
+    excerpt: excerptFor(match.text, match.index, needle), href: `${source.path}${params.size ? `?${params}` : ''}`, direct }
 }
 

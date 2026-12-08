@@ -61,9 +61,47 @@ test('targets the parent task for subtasks and escapes identifiers', () => {
 test('finds comments and nested extension URLs and distinguishes page navigation', () => {
   const action = searchRow(source('life_todos'), { id: 'a', title: 'Action', section: 'no hurry', comment: 'Details' }, 'details')
   assert.equal(action.href, '/life?section=no+hurry&action=a')
-  const note = searchRow(source('page_notes'), { id: 2, note: 'Text', pages: { url: 'https://example.test' } }, 'example')
+  const note = searchRow(source('page_notes'), { id: 2, note: 'Text', pages: { url: 'https://example.test' } }, 'example', true)
   assert.equal(note.direct, false)
   assert.equal(note.href, '/extension-data')
+})
+
+test('excludes link fields by default but includes them when enabled', () => {
+  const examples = [
+    ['windows_topic_entries', { id: 'a', content: 'Recipe', resource_link: 'example.test' }, 'recipe'],
+    ['note_check_entries', { id: 'b', title: 'Recipe', link: 'example.test' }, 'recipe'],
+    ['pages', { id: 'c', url: 'example.test' }, null],
+    ['page_notes', { id: 'd', note: 'Recipe', pages: { url: 'example.test' } }, 'recipe'],
+    ['reading_locations', { id: 'e', url: 'example.test', quote: 'Recipe' }, 'recipe'],
+  ]
+  for (const [table, row, nonLinkText] of examples) {
+    assert.equal(searchRow(source(table), row, 'example'), null, table)
+    assert.ok(searchRow(source(table), row, 'example', true), table)
+    if (nonLinkText) assert.ok(searchRow(source(table), row, nonLinkText), table)
+  }
+})
+
+test('ignores embedded URLs without hiding other text or joining text across the URL', () => {
+  const row = { id: 'a', title: 'Recipe', notes: 'Before https://example.test/recipe after' }
+  assert.equal(searchRow(source('todo_tasks'), row, 'example'), null)
+  assert.ok(searchRow(source('todo_tasks'), row, 'example', true))
+  assert.ok(searchRow(source('todo_tasks'), row, 'recipe'))
+  assert.equal(searchRow(source('todo_tasks'), row, 'before after'), null)
+  const result = searchRow(source('todo_tasks'), row, 'after')
+  assert.equal(result.excerpt, row.notes)
+})
+
+test('excludes nested snapshot link fields and URLs while retaining other snapshot text', () => {
+  const topic = {
+    id: 't', name: 'Topic',
+    snapshot: { savedTabs: [{ title: 'Interesting page', url: 'example.test' }], sourceLink: 'example.test', note: 'See https://example.test for details', curl: 'Curl exercise' },
+    details: null, activity: null,
+  }
+  assert.equal(searchWindowsTopic(topic, 'example'), null)
+  assert.ok(searchWindowsTopic(topic, 'example', true))
+  assert.ok(searchWindowsTopic(topic, 'interesting'))
+  assert.ok(searchWindowsTopic(topic, 'details'))
+  assert.ok(searchWindowsTopic(topic, 'exercise'))
 })
 
 test('opens a priorities action in its Life section', () => {
