@@ -78,19 +78,21 @@ function EntryFields({ id, fields, disabled, minimal, onChange }: {
 }
 
 export default function LifeEntries({ userId, targetEntry, kind }: {
-  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought' | 'reminder' | 'think'
+  userId: string; targetEntry: string | null; kind: 'decision' | 'idea' | 'thought' | 'reminder' | 'think' | 'explore'
 }) {
   const table = kind === 'decision' ? 'life_decisions' : kind === 'idea' ? 'life_ideas'
-    : kind === 'thought' ? 'life_back_of_mind' : kind === 'think' ? 'life_think_through' : 'life_keep_in_mind'
+    : kind === 'thought' ? 'life_back_of_mind' : kind === 'think' ? 'life_think_through'
+    : kind === 'explore' ? 'life_explore' : 'life_keep_in_mind'
   const plural = kind === 'decision' ? 'decisions' : kind === 'idea' ? 'ideas'
     : kind === 'thought' ? 'thoughts' : 'entries'
   const heading = kind === 'decision' ? 'Decisions' : kind === 'idea' ? 'Ideas'
-    : kind === 'thought' ? 'Back of my mind' : kind === 'think' ? 'Think through' : 'Keep in mind'
+    : kind === 'thought' ? 'Back of my mind' : kind === 'think' ? 'Think through'
+    : kind === 'explore' ? 'Explore' : 'Keep in mind'
   const label = kind === 'decision' ? 'Decision' : kind === 'idea' ? 'Idea'
     : kind === 'thought' ? 'Thought' : 'Entry'
   const article = kind === 'decision' ? 'a decision' : kind === 'idea' ? 'an idea'
     : kind === 'thought' ? 'a thought' : 'an entry'
-  const noun = kind === 'think' ? 'entry' : kind
+  const noun = kind === 'think' || kind === 'explore' ? 'entry' : kind
   const minimal = kind === 'reminder'
   const columns = minimal ? 'id, title, comment, revision' : statusColumns
   const [entries, setEntries] = useState<Entry[]>([])

@@ -7,7 +7,7 @@ export interface LifeEntryFields {
 
 export const emptyLifeEntryFields: LifeEntryFields = { title: '', comment: '', priority: '', onHold: false }
 
-export function lifeEntryValues(fields: LifeEntryFields, kind: 'decision' | 'idea' | 'thought' | 'reminder' | 'think') {
+export function lifeEntryValues(fields: LifeEntryFields, kind: 'decision' | 'idea' | 'thought' | 'reminder' | 'think' | 'explore') {
   const title = fields.title.trim()
   const article = kind === 'idea' ? 'an idea' : kind === 'decision' ? 'a decision' : kind === 'thought' ? 'a thought' : 'an entry'
   if (!title || title.length > 200) return { error: `Enter ${article} of up to 200 characters.` } as const

@@ -75,11 +75,11 @@ function ActionFields({ id, fields, disabled, onChange }: {
   )
 }
 
-function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, targetReminder, targetThink, initialView }: {
+function LifeTodos({ userId, initialSection, targetAction, targetDecision, targetIdea, targetThought, targetReminder, targetThink, targetExplore, initialView }: {
   userId: string; initialSection: LifeTodoSection; targetAction: string | null
   targetDecision: string | null; targetIdea: string | null; targetThought: string | null
-  targetReminder: string | null; targetThink: string | null
-  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out' | 'think-through'
+  targetReminder: string | null; targetThink: string | null; targetExplore: string | null
+  initialView: 'todo' | 'decisions' | 'ideas' | 'back-of-my-mind' | 'keep-in-mind' | 'check-out' | 'think-through' | 'explore'
 }) {
   const [todos, setTodos] = useState<LifeTodo[]>([])
   const [section, setSection] = useState<LifeTodoSection>(initialSection)
@@ -345,6 +345,14 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
           </svg>
           <span>Think through</span>
         </Button>
+        <Button type="button" className="note-section-button" variant={view === 'explore' ? 'primary' : 'outline-secondary'}
+          aria-pressed={view === 'explore'} aria-controls="life-section-explore" onClick={() => setView('explore')}>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z M15.5 8.5l-2 5-5 2 2-5z" />
+          </svg>
+          <span>Explore</span>
+        </Button>
         <Button type="button" className="note-section-button" variant={view === 'check-out' ? 'primary' : 'outline-secondary'}
           aria-pressed={view === 'check-out'} aria-controls="life-section-check-out" onClick={() => setView('check-out')}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
@@ -412,6 +420,9 @@ function LifeTodos({ userId, initialSection, targetAction, targetDecision, targe
       <div id="life-section-think-through" hidden={view !== 'think-through'}>
         <LifeEntries userId={userId} kind="think" targetEntry={targetThink} />
       </div>
+      <div id="life-section-explore" hidden={view !== 'explore'}>
+        <LifeEntries userId={userId} kind="explore" targetEntry={targetExplore} />
+      </div>
       <div id="life-section-check-out" hidden={view !== 'check-out'}>
         <ThingsToCheckOut userId={userId} onDirtyChange={setCheckOutDirty} onBusyChange={setCheckOutBusy}
           onSuccess={notifySuccess} onLoadErrorChange={setCheckOutLoadError} />
@@ -447,9 +458,10 @@ export default function Life() {
   const [params] = useSearchParams()
   const initialSection = lifeTodoSections.find(({ id }) => id === params.get('section'))?.id ?? 'effort'
   const section = params.get('section')
-  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' || section === 'think-through' ? section : 'todo'
-  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}:${params.get('think')}`}
+  const initialView = section === 'decisions' || section === 'ideas' || section === 'back-of-my-mind' || section === 'keep-in-mind' || section === 'check-out' || section === 'think-through' || section === 'explore' ? section : 'todo'
+  return session ? <LifeTodos key={`${session.user.id}:${initialSection}:${initialView}:${params.get('action')}:${params.get('decision')}:${params.get('idea')}:${params.get('thought')}:${params.get('reminder')}:${params.get('think')}:${params.get('explore')}`}
     userId={session.user.id} initialSection={initialSection} initialView={initialView}
     targetAction={params.get('action')} targetDecision={params.get('decision')} targetIdea={params.get('idea')}
-    targetThought={params.get('thought')} targetReminder={params.get('reminder')} targetThink={params.get('think')} /> : null
+    targetThought={params.get('thought')} targetReminder={params.get('reminder')} targetThink={params.get('think')}
+    targetExplore={params.get('explore')} /> : null
 }
