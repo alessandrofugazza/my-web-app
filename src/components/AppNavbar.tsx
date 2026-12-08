@@ -1,11 +1,88 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from 'react-bootstrap/Button'
 import Container from 'react-bootstrap/Container'
 import Form from 'react-bootstrap/Form'
 import Nav from 'react-bootstrap/Nav'
 import Navbar from 'react-bootstrap/Navbar'
 import NavDropdown from 'react-bootstrap/NavDropdown'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '../AuthContext'
+import { useSiteSearch } from '../pages/useSiteSearch'
+
+function NavbarSearch({ onNavigate }: { onNavigate: () => void }) {
+  const { session } = useAuth()
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const searchArea = useRef<HTMLDivElement>(null)
+  const { term, current, loading, reset, retry } = useSiteSearch(open ? query : '', session?.user.id)
+  const visible = open && !!term
+  const searchHref = `/search?${new URLSearchParams({ q: term })}`
+
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !searchArea.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+
+  return (
+    <div ref={searchArea} className="app-navbar-search-area my-2 my-lg-0"
+      onBlur={(event) => {
+        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false) }}>
+      <Form role="search" action="/search" method="get" className="app-navbar-search">
+        <Button type="submit" variant="link" aria-label="Search">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7" />
+            <path d="m16 16 5 5" />
+          </svg>
+        </Button>
+        <Form.Control type="search" name="q" aria-label="Search the website" placeholder="Search..."
+          aria-controls={visible ? 'navbar-search-results' : undefined} value={query}
+          onFocus={() => { reset(); setOpen(true) }}
+          onClick={() => { if (!open) { reset(); setOpen(true) } }}
+          onChange={(event) => {
+            if (event.target.value.trim() !== query.trim()) reset()
+            setQuery(event.target.value)
+            setOpen(true)
+          }} />
+      </Form>
+      {visible && <section id="navbar-search-results" className="app-navbar-search-results" aria-label="Search suggestions">
+        {!session ? <p className="p-3 mb-0">Sign in to search saved entries.</p>
+          : loading ? <p className="p-3 mb-0" role="status">Searching...</p>
+          : current && <>
+            <p className="small text-body-secondary px-3 pt-2 mb-1" role="status">
+              {current.results.length} {current.results.length === 1 ? 'result' : 'results'}
+              {current.errors.length > 0 && ' (incomplete)'}
+            </p>
+            {current.errors.length > 0 && <div className="px-3 py-2 text-danger" role="alert">
+              Some areas could not be searched.
+              <ul className="small mb-2">{current.errors.map((error) => <li key={error}>{error}</li>)}</ul>
+              <Button type="button" size="sm" variant="outline-danger" onClick={retry}>Retry</Button>
+            </div>}
+            <ul className="list-unstyled mb-0">
+              {current.results.slice(0, 8).map((result) => <li key={result.key}>
+                <Link className="app-navbar-search-result" to={result.href}
+                  onClick={(event) => { if (!event.defaultPrevented) { setOpen(false); onNavigate() } }}>
+                  <span className="small text-body-secondary">{result.area} · {result.kind}</span>
+                  <strong className="text-break">{result.title}</strong>
+                  <span className="small text-break">{result.excerpt}</span>
+                </Link>
+              </li>)}
+            </ul>
+            <Link className="app-navbar-search-result border-top" to={searchHref}
+              onClick={(event) => { if (!event.defaultPrevented) { setOpen(false); onNavigate() } }}>
+              Open full search
+            </Link>
+          </>}
+      </section>}
+    </div>
+  )
+}
 
 function SettingsLink({ onClick }: { onClick: () => void }) {
   return (
@@ -54,16 +131,7 @@ function AppNavbar() {
               <NavDropdown.Item as={NavLink} to="/extension-data" eventKey="extension">Extension Data</NavDropdown.Item>
             </NavDropdown>
           </Nav>
-          <Form role="search" action="/search" method="get" className="app-navbar-search my-2 my-lg-0">
-            <Button type="submit" variant="link" aria-label="Search">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="7" />
-                <path d="m16 16 5 5" />
-              </svg>
-            </Button>
-            <Form.Control type="search" name="q" aria-label="Search the website" placeholder="Search..." />
-          </Form>
+          <NavbarSearch onNavigate={() => setExpanded(false)} />
           <Nav className="justify-content-end d-none d-lg-flex"><SettingsLink onClick={() => setExpanded(false)} /></Nav>
         </Navbar.Collapse>
       </Container>

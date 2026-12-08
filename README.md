@@ -74,7 +74,8 @@ link to each affected area.
 Use the search field in the navigation bar to find text in saved and synced entries,
 including To-do tasks and subtasks, Life actions, decisions, ideas and back-of-my-mind entries, Notebook, Books,
 Warehouse, and Extension Data. Matching is case-insensitive; built-in reference
-content is not searched. Results link directly to supported entries or to their
+content is not searched. Suggestions appear as you type; open the full search
+to see all results. Results link directly to supported entries or to their
 containing page or section otherwise. Windows topic results use the last synced
 snapshot. Results update as you type. A warning identifies any areas that could
 not be searched, so results may be incomplete. Search reads entries in batches and relies on
