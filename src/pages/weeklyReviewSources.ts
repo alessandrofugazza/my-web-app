@@ -52,7 +52,19 @@ export const weeklyActionGroups: ReviewGroup[] = [
   },
 ]
 
-export const onHoldReview = { key: 'review-on-hold', label: 'Review all on-hold entries' }
+export const onHoldReview = { key: 'review-on-hold', label: 'Review all on-hold entries', href: '/on-hold' }
+
+export function onHoldReviewTask(counts: readonly number[]): WeeklyTask {
+  const count = counts.some((value) => value > 0) ? 1 : 0
+  return {
+    key: onHoldReview.key, label: onHoldReview.label, category: 'review', count,
+    links: [{ label: 'Review on-hold entries', href: onHoldReview.href, count }],
+  }
+}
+
+export function weeklyCompletionCount(key: string, count: number): number {
+  return key === onHoldReview.key ? 1 : count
+}
 
 export const weeklyReviewGroups: ReviewGroup[] = [
   {

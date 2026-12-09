@@ -134,6 +134,14 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
   if (!match) return null
   const id = String(row.id ?? row.topic_id ?? '')
   if (!id) throw new Error(`Missing identifier in ${source.kind}.`)
+  const { href, direct } = searchDestination(source, row)
+  return { key: `${source.table}:${id}`, area: source.area, kind: source.kind, title: textAt(row, source.title) || source.kind,
+    excerpt: excerptFor(match.text, match.index, needle), href, direct }
+}
+
+export function searchDestination(source: SearchSource, row: Record<string, unknown>): { href: string; direct: boolean } {
+  const id = String(row.id ?? row.topic_id ?? '')
+  if (!id) throw new Error(`Missing identifier in ${source.kind}.`)
   const params = new URLSearchParams()
   let direct = false
   if (source.table === 'todo_tasks' || source.table === 'todo_subtasks') {
@@ -178,7 +186,6 @@ export function searchRow(source: SearchSource, row: Record<string, unknown>, qu
   else if (source.table === 'note_projects' || source.table === 'note_project_entries') params.set('section', 'projects')
   else if (source.table === 'note_protocols' || source.table === 'note_protocol_rules') params.set('section', 'protocols')
   else if (source.table === 'note_check_entries' || source.table === 'note_check_categories') params.set('section', 'check-out')
-  return { key: `${source.table}:${id}`, area: source.area, kind: source.kind, title: textAt(row, source.title) || source.kind,
-    excerpt: excerptFor(match.text, match.index, needle), href: `${source.path}${params.size ? `?${params}` : ''}`, direct }
+  return { href: `${source.path}${params.size ? `?${params}` : ''}`, direct }
 }
 

@@ -19,6 +19,7 @@ import Life from './pages/Life'
 import SiteMap from './pages/SiteMap'
 import SiteSearch from './pages/SiteSearch'
 import PlannerSettings from './pages/PlannerSettings'
+import OnHoldReview from './pages/OnHoldReview'
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<ProtectedRoute><SiteSearch /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><PlannerSettings /></ProtectedRoute>} />
+            <Route path="/on-hold" element={<ProtectedRoute><OnHoldReview /></ProtectedRoute>} />
             <Route
               path="/bg-music"
               element={

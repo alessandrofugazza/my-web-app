@@ -38,6 +38,10 @@ entries across its subsections, so projects with no entries are still included.
 Reviews include held and completed entries; Lists counts lists plus their items,
 and Protocols counts protocols plus their rules. Doing Try again and reviewing
 Try again are separate weekly groups.
+The on-hold review links to a read-only page collecting held Life entries,
+Notebook topics, and subtopics with their details and links to their original
+sections. It counts as one task in the weekly workload whenever entries are on
+hold, rather than one task per entry. If none are on hold, it needs no work.
 
 Settings contains three reorderable lists: Dailies, To do weekly, and Review
 weekly. Drag a group's handle or use the Up/Down buttons, then save priorities to your account. Dailies

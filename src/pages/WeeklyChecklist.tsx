@@ -12,7 +12,7 @@ import { loadAllRows } from './paginatedRows'
 import { balanceWeek, localDate, prioritizeWeeklyTasks } from './weeklyPlan'
 import type { WeeklyCompletion, WeeklyTask } from './weeklyPlan'
 import type { PlannerSettings } from './plannerPreferences'
-import { onHoldReview, onHoldSources, projectReviewTasks, weeklyActionGroups, weeklyReviewGroups } from './weeklyReviewSources'
+import { onHoldReview, onHoldReviewTask, onHoldSources, projectReviewTasks, weeklyActionGroups, weeklyCompletionCount, weeklyReviewGroups } from './weeklyReviewSources'
 import type { ReviewSource } from './weeklyReviewSources'
 
 async function countEntries(userId: string, source: ReviewSource): Promise<number> {
@@ -34,9 +34,7 @@ async function loadTasks(userId: string): Promise<WeeklyTask[]> {
       const count = counts.reduce((total, value) => total + value, 0)
       return { key: group.key, label: group.label, category, count, links: [{ label: 'Open section', href: group.href, count }] }
     })),
-    Promise.all(onHoldSources.map(async (group) => ({
-      label: group.label, href: group.href, count: await countEntries(userId, group.source),
-    }))),
+    Promise.all(onHoldSources.map((group) => countEntries(userId, group.source))),
     loadAllRows<{ id: string; title: string }>(
       supabase, 'note_projects', 'id, title', { user_id: userId }, ['created_at', 'id'],
     ),
@@ -49,11 +47,7 @@ async function loadTasks(userId: string): Promise<WeeklyTask[]> {
   }
   return [
     ...tasks.filter((task) => task.category === 'action'),
-    {
-      ...onHoldReview, category: 'review',
-      count: held.reduce((total, group) => total + group.count, 0),
-      links: held.filter((group) => group.count > 0),
-    },
+    onHoldReviewTask(held),
     ...tasks.filter((task) => task.category === 'review'),
     ...projectReviewTasks(projects.rows, projectEntries.rows),
   ]
@@ -100,7 +94,9 @@ export default function WeeklyChecklist({ userId, today, cycleStart, cycleEnd, s
         if (result.rows === null) throw new Error(`Weekly completions: ${result.error}`)
         if (!active) return
         setTasks(nextTasks)
-        setCompleted(new Map(result.rows.map((row) => [row.task_key, { date: row.completed_on, count: row.entry_count }])))
+        setCompleted(new Map(result.rows.map((row) => [row.task_key, {
+          date: row.completed_on, count: weeklyCompletionCount(row.task_key, row.entry_count),
+        }])))
         setLoadError(null)
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Could not load the weekly plan.')
@@ -137,16 +133,21 @@ export default function WeeklyChecklist({ userId, today, cycleStart, cycleEnd, s
     return (
       <ListGroup.Item key={task.key}>
         <div className="d-flex justify-content-between align-items-start gap-2">
-          <Form.Check id={`weekly-${task.key}`} label={task.label} checked={completed.has(task.key)}
-            disabled={saving || loading || skipped || blocked} onChange={() => void toggle(task)} />
-          <Badge bg="secondary" className="text-nowrap">{entryCount(completed.get(task.key)?.count ?? task.count)}</Badge>
+          {task.key === onHoldReview.key ? <div className="d-flex align-items-center gap-2">
+            <Form.Check id={`weekly-${task.key}`} aria-label={task.label} checked={completed.has(task.key)}
+              disabled={saving || loading || skipped || blocked} onChange={() => void toggle(task)} />
+            <Link to={onHoldReview.href}>{task.label}</Link>
+          </div> : <Form.Check id={`weekly-${task.key}`} label={task.label} checked={completed.has(task.key)}
+            disabled={saving || loading || skipped || blocked} onChange={() => void toggle(task)} />}
+          <Badge bg="secondary" className="text-nowrap">{task.key === onHoldReview.key
+            ? '1 task' : entryCount(completed.get(task.key)?.count ?? task.count)}</Badge>
         </div>
-        <ul className="mb-0 mt-1">
+        {task.key !== onHoldReview.key && <ul className="mb-0 mt-1">
           {task.links.map((link) => <li key={link.href + link.label}>
             <Link to={link.href}>{link.label}</Link>
             {task.links.length > 1 && ` (${entryCount(link.count)})`}
           </li>)}
-        </ul>
+        </ul>}
       </ListGroup.Item>
     )
   }
@@ -170,7 +171,7 @@ export default function WeeklyChecklist({ userId, today, cycleStart, cycleEnd, s
         </p>
         <p className="small text-secondary">
           Weekly actions come before reviews. Your settings order puts important unfinished groups on earlier days;
-          entry counts balance the workload without splitting groups.
+          entry counts balance the workload without splitting groups; the on-hold review counts as one task.
           Counts refresh when you return here or refresh the plan. Check off a whole group once finished;
           completion is saved for the cycle {cycleStart} through {cycleEnd} (local time).
           Skipping a day extends this cycle instead of compressing its remaining work.
@@ -187,7 +188,7 @@ export default function WeeklyChecklist({ userId, today, cycleStart, cycleEnd, s
             {days.map((day) => <section key={day.date} className="mb-3" aria-label={dayLabel(day.date)}>
               <h3 className="h6">
                 {day.date === today && 'Today - '}{dayLabel(day.date)}{' '}
-                <span className="text-secondary">({entryCount(day.count - day.completedCount)} remaining
+                <span className="text-secondary">({day.count - day.completedCount} remaining
                   {day.completedCount > 0 && `; ${day.completedCount} completed`})</span>
               </h3>
               {day.skipped ? <p className="small text-secondary">Day skipped. Unfinished groups have moved to later days.</p>

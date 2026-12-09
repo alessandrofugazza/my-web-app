@@ -5,7 +5,9 @@ export interface SiteMapNode {
 }
 
 export const siteMap: SiteMapNode[] = [
-  { label: 'Home', href: '/', children: [{ label: 'Dailies' }, { label: 'Weeklies' }] },
+  { label: 'Home', href: '/', children: [{ label: 'Dailies' }, { label: 'Weeklies', children: [
+    { label: 'Review all on-hold entries', href: '/on-hold' },
+  ] }] },
   { label: 'Search', href: '/search' },
   {
     label: 'Settings', href: '/settings',

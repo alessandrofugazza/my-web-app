@@ -4,7 +4,7 @@ export async function loadAllRows<T>(
   client: SupabaseClient,
   table: string,
   columns: string,
-  filters: Record<string, string>,
+  filters: Record<string, string | boolean>,
   order: readonly string[],
 ): Promise<{ rows: T[]; error: null } | { rows: null; error: string }> {
   const rows: T[] = []

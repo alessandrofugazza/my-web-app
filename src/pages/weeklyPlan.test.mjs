@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { loadAllRows } from './paginatedRows.ts'
 import { addDays, balanceWeek, localDate, prioritizeWeeklyTasks } from './weeklyPlan.ts'
-import { projectReviewTasks, weeklyReviewGroups } from './weeklyReviewSources.ts'
+import { onHoldReviewTask, projectReviewTasks, weeklyCompletionCount, weeklyReviewGroups } from './weeklyReviewSources.ts'
 import { movePlannerItem, orderItems, parsePlannerSettings, parsePlannerState } from './plannerPreferences.ts'
 import { plannerCorrespondences } from './plannerCorrespondence.ts'
 
@@ -30,6 +30,16 @@ test('daily tasks weekly review links to the daily list and includes every task 
   const review = weeklyReviewGroups.find(({ key }) => key === 'review-daily-tasks')
   assert.equal(review.href, '/todo?list=daily')
   assert.deepEqual(review.sources, [{ table: 'todo_tasks', filters: { list_type: 'daily' } }])
+})
+
+test('on-hold review is one task when entries exist, including older completions', () => {
+  const task = onHoldReviewTask([0, 36, 2])
+  assert.equal(task.count, 1)
+  assert.equal(task.links[0].href, '/on-hold')
+  assert.equal(onHoldReviewTask([0, 0]).count, 0)
+  const completed = new Map([[task.key, { date: '2026-12-07', count: weeklyCompletionCount(task.key, 36) }]])
+  assert.equal(balanceWeek([task], completed, '2026-12-07', '2026-12-13')[0].completedCount, 1)
+  assert.equal(weeklyCompletionCount('another-group', 36), 36)
 })
 
 test('dragging planner groups inserts before or after a target without changing other groups', () => {
